@@ -51,7 +51,7 @@ Elementary Sorting Algorithms, Merge Sort, Depth-First Search (DFS), Breadth-Fir
 **Nardeen Hany Ghattas: Data Structures, Sorting & Metro Data**
 - Collect and organize metro station and line data.
 - Design the station representation.
-- Implement Hash Table, Symbol Table, BST and Balanced Search Tree.
+- Implement Hash Table, Symbol Table, BST.
 - Implement Elementary Sorting Algorithms and Merge Sort.
 - Prepare metro line statistics.
 - Perform data validation and testing.

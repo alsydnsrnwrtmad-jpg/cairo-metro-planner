@@ -41,7 +41,7 @@ blue_line_1 = [
 # Line 2
 red_line_2 = [
     "Shubra El Kheima",
-    "Faculty of Agriculture",
+    "Kolleyet El Zeraa",
     "El Mazallat",
     "Khalafawy",
     "Saint Teresa",
@@ -83,7 +83,7 @@ green_line_3 = [
     "El Geish",
     "Bab El Shaaria",
     "Attaba",
-    "Nasser",
+    "Gamal Abdel Nasser",
     "Maspero",
     "Safaa Hegazy",
     "Kit Kat"
@@ -115,10 +115,12 @@ line_3_branches = {
 interchange_stations = {
     "Sadat": ["Line 1", "Line 2"],
     "Al Shohadaa": ["Line 1", "Line 2"],
-    "Nasser": ["Line 1", "Line 3"],
+    "Gamal Abdel Nasser": ["Line 1", "Line 3"],
     "Attaba": ["Line 2", "Line 3"],
     "Cairo University": ["Line 2", "Line 3"]
 }
+
+# All Lines
 all_lines = [
     blue_line_1,
     red_line_2,

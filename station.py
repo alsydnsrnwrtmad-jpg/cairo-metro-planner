@@ -23,4 +23,5 @@ for line in all_lines:
         if station not in station_id:
             station_id[station] = index
             index += 1
-print(station_id)
+if __name__ == "__main__":
+    print(station_id)

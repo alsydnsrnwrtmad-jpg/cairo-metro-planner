@@ -7,7 +7,9 @@ stations = {}
 lines = {
     "Line 1": [blue_line_1],
     "Line 2": [red_line_2],
-    "Line 3": [green_line_3] + list(line_3_branches.values())
+    "Line 3": [green_line_3],
+    "Line 3 - Rod El Farag": [line_3_branches["Rod El Farag"]],
+    "Line 3 - Cairo University": [line_3_branches["Cairo University"]]
 }
 for line,node in lines.items():
     for route in node:

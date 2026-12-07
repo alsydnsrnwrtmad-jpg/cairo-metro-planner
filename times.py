@@ -42,8 +42,8 @@ class times:
         },
 
         "Line 2": {
-            ("Shubra El Kheima", "Kolleyyet El Zeraa"): 5,
-            ("Kolleyyet El Zeraa", "El Mazallat"): 4,
+            ("Shubra El Kheima", "Kolleyet El Zeraa"): 5,
+            ("Kolleyet El Zeraa", "El Mazallat"): 4,
             ("El Mazallat", "Khalafawy"): 5,
             ("Khalafawy", "Saint Teresa"): 4,
             ("Saint Teresa", "Road El Farag"): 5,

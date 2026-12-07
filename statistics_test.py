@@ -10,11 +10,11 @@ df = pd.DataFrame([
         "Lines": ", ".join(station.lines),
         "Is Interchange": station.is_interchange
     }
-
     for name, station in stations.items()
 ])
-print(df.head())
+print(df.head(20))
 print("\nTotal Stations:", len(stations))
+print(df[df["Is Interchange"] == True])
 print("\nTotal Interchange Stations:", len(df[df["Is Interchange"] == True]))
 print("Total stations in line 1:", len(blue_line_1))
 print("Total stations in line 2:", len(red_line_2))
@@ -25,7 +25,7 @@ assert hash_obj.search("Cairo University") is not None
 assert hash_obj.search("Fake Station") is None
 
 # BST
-assert bst.search("Maadi") is not None
+assert bst.search("Maadi") is not  None
 assert bst.search("Helwan") is not None
 assert bst.search("Fake Station") is None
 

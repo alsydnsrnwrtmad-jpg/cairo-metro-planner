@@ -119,3 +119,9 @@ interchange_stations = {
     "Attaba": ["Line 2", "Line 3"],
     "Cairo University": ["Line 2", "Line 3"]
 }
+all_lines = [
+    blue_line_1,
+    red_line_2,
+    green_line_3,
+    *line_3_branches.values()
+]

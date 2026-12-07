@@ -1,4 +1,4 @@
-
+from metro_data import *
 class Station:
 
     def __init__(self, name):
@@ -12,3 +12,11 @@ class Station:
 
     def is_interchange(self):
         return len(self.lines) > 1
+station_id={}
+
+index=0
+for line in all_lines:
+    for station in line:
+        if station not in station_id:
+            station_id[station] = index
+            index += 1

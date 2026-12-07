@@ -27,11 +27,11 @@ print(hash_obj.search("Cairo University"))
 
 #for binary search tree
 bst=BST()
-# for i in stations_list:
-#     bst.insert(i)
-# print(bst.search("maadi").name)
+for i in stations_list:
+    bst.insert(i)
+print(bst.search("maadi").name)
 # for merge sort
 merge_sort=Merge_sort()
-# sorted_stations = merge_sort.merge_algo(stations_list)
-# for name in sorted_stations:
-#     print(name)
+sorted_stations = merge_sort.merge_algo(stations_list)
+for name in sorted_stations:
+    print(name)

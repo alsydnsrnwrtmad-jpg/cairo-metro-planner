@@ -1,0 +1,30 @@
+
+from Dijkstra_lowTim import Dijkstra
+from metrograph import graph
+def fastest_journey(start, end):
+    if not graph.has_node(start) or not graph.has_node(end):
+        return None
+    dijkstra = Dijkstra(graph, start)
+    path = dijkstra.Path_Reconstruction(end)
+    if path is None:
+        return None
+    return path, dijkstra.total_time(end)
+def print_journey(result):
+    if result is None:
+        print("No journey found (check the station names)")
+        return
+    path, total = result
+    if not path:
+        print("You are already at your destination... Total time: 0 min")
+        return
+    current_line = ""
+    for src, dest, line, t in path:
+        if current_line and current_line != line:
+            print(f"Transfer at {src}")
+        print(f"{src} -> {dest} ({line}, {t} min)")
+        current_line = line
+    print(f"Total time: {total} min") 
+if __name__ == "__main__":
+    start = input("Enter starting station: ")
+    end = input("Enter destination station: ")
+    print_journey(fastest_journey(start, end))

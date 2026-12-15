@@ -23,7 +23,7 @@ class BFS:
 
                 if next_station not in self.marked:
                     self.marked.append(next_station)
-                    self.edgeTo[next_station] = (current, edge.line)
+                    self.edgeTo[next_station] = (current, edge.line,edge.construction_cost)
                     queue.enqueue(next_station)
 
     def Path_Reconstruction(self, end):
@@ -34,9 +34,9 @@ class BFS:
         current = end
 
         while current != self.start:
-            previous_station, line = self.edgeTo[current]
+            previous_station, line, cost = self.edgeTo[current]
 
-            path.append((previous_station, current, line))
+            path.append((previous_station, current, line, cost))
 
             current = previous_station
 

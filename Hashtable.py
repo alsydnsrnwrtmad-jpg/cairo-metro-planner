@@ -1,4 +1,6 @@
 
+from station import *
+
 class Hashtable:
 
     def __init__(self):
@@ -58,16 +60,25 @@ class Hashtable:
             station = self.array[new_index]
 
             if station is None:
+                print("Station not found!")
                 return None
 
             if station.name.lower() == station_name.lower():
                 print("-" * 50)
-                print("Index:", new_index)
-                print("Station:", station.name)
+                print("Station Name:", station.name)
+                print("Number of Lines:", len(station.lines))
                 print("Lines:", ", ".join(station.lines))
-                print("Interchange:", station.is_interchange)
+                print("Interchange:", "Yes" if station.is_interchange else "No")
                 print("-" * 50)
 
                 return station
 
+        print("Station not found!")
         return None
+
+
+hash_obj = Hashtable()
+for name in stations_list:
+    hash_obj.add(stations[name])
+
+

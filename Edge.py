@@ -14,3 +14,6 @@ class Edge:
     def get_destination(self):
         return self.dest
 
+    def __str__(self):
+        return f"{self.src} -> {self.dest} ({self.line})"
+

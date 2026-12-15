@@ -28,3 +28,12 @@ class Graph:
     def get_nodes(self):
         return self.edges.keys()
 
+    def __str__(self):
+        result = ""
+
+        for src in self.edges:
+            for edge in self.edges[src]:
+                result += str(edge) + "\n"
+
+        return result.rstrip()
+

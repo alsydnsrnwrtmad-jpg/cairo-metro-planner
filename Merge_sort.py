@@ -1,6 +1,7 @@
+from station import * 
 class Merge_sort:
-## used for sorting the stations in alphabetical order
-## time complexity is O(n log n) and space complexity is O(n) for the auxiliary array (aux) in code
+# used for sorting the stations in alphabetical order
+# time complexity is O(n log n) and space complexity is O(n) for the auxiliary array (aux) in code
     def merge(self, a, aux, lo, mid, hi):
 
         for k in range(lo, hi + 1):
@@ -48,3 +49,7 @@ class Merge_sort:
         self.sort(a, aux, 0, len(a) - 1)
 
         return a
+merge_sort=Merge_sort()
+result = merge_sort.merge_algo(stations_list)
+
+

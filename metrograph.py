@@ -44,6 +44,5 @@ for line_name, routes in lines.items():
 
             graph.add_edge(edge)
 
-
 if __name__ == "__main__":
     print(graph)

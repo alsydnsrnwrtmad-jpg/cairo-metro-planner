@@ -8,9 +8,9 @@ def fewest_stops(start, end):
     path = bfs.Path_Reconstruction(end)
 
     return path
-
-start = input("Enter starting station: ")
-end = input("Enter destination station: ")
-print(fewest_stops(start, end))
+if __name__ == "__main__":
+    start = input("Enter starting station: ")
+    end = input("Enter destination station: ")
+    print(fewest_stops(start, end))
 
 

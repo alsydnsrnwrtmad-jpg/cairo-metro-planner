@@ -1,26 +1,108 @@
+"""Cairo Metro Journey Planner - Streamlit user interface.
+
+This file is the presentation layer only. It imports the existing project
+algorithms and data structures; it does not reimplement BFS, Dijkstra, Hash
+Table, Merge Sort, or Kruskal.
+"""
+
+from collections import defaultdict
+import base64
+import html
+import math
+
+import networkx as nx
+import plotly.graph_objects as go
 import streamlit as st
-import main as project
-from metro_data import blue_line_1, red_line_2, green_line_3, line_3_branches
+import pandas as pd
+
+from metro_data import (
+    blue_line_1,
+    red_line_2,
+    green_line_3,
+    line_3_branches,
+)
+
+from statistics import get_stations, get_statistics
+from Hashtable import Hashtable
+from Merge_sort import Merge_sort
 from metrograph import graph
 from FewestStops import fewest_stops
 from FastestJourney import fastest_journey
-from Cost_data import network_mst
-from Edge import Edge
-from station import Station
-from times import times
-from Stack import Stack
+# --- Added for the Optimize page: supplies min_cost_journey / mst_graph when Cost_data.py lacks them ---
+from collections import deque as _deque
+import Cost_data as _cost_module
+from Edge import Edge as _Edge
 
-# ---------------------------------------------------------
-# Cairo Metro Planner - single screen dashboard
-# ---------------------------------------------------------
+if not hasattr(_cost_module, "_ui_owns_mst_graph"):
+    _cost_module._ui_owns_mst_graph = not hasattr(_cost_module, "mst_graph")
+
+
+def _build_mst_graph():
+    """MST as an adjacency list: station -> [(neighbour, cost, line), ...]."""
+    adjacency = {}
+    for e in _cost_module.kruskal.edges():
+        line = getattr(e, "line", None)
+        adjacency.setdefault(e.src, []).append((e.dest, e.construction_cost, line))
+        adjacency.setdefault(e.dest, []).append((e.src, e.construction_cost, line))
+    return adjacency
+
+
+def _refresh_cost_data():
+    """Rebuild the Kruskal MST (and mst_graph) after stations were added."""
+    _cost_module.kruskal = _cost_module.network_mst()
+    if _cost_module._ui_owns_mst_graph:
+        _cost_module.mst_graph = _build_mst_graph()
+    _cost_module._ui_node_count = len(graph.get_nodes())
+
+
+def _min_cost_journey(source, target):
+    """Path that follows only the MST links: None, ([], 0) or (path, total_cost)."""
+    adjacency = _cost_module.mst_graph
+    if source not in adjacency or target not in adjacency:
+        return None
+    if source == target:
+        return [], 0
+    came_from = {source: None}
+    queue = _deque([source])
+    while queue:
+        current = queue.popleft()
+        if current == target:
+            break
+        for neighbour, cost, line in adjacency[current]:
+            if neighbour not in came_from:
+                came_from[neighbour] = (current, cost, line)
+                queue.append(neighbour)
+    if target not in came_from:
+        return None
+    path, node = [], target
+    while came_from[node] is not None:
+        previous, cost, line = came_from[node]
+        path.append((previous, node, line, cost))
+        node = previous
+    path.reverse()
+    return path, sum(leg[3] for leg in path)
+
+
+if not hasattr(_cost_module, "min_cost_journey"):
+    _cost_module.min_cost_journey = _min_cost_journey
+if getattr(_cost_module, "_ui_node_count", None) != len(graph.get_nodes()):
+    _refresh_cost_data()
+
+from Cost_data import kruskal, min_cost_journey, mst_graph, COST_PER_MIN
+from times import times
+
+
+# -----------------------------------------------------------------------------
+# App configuration and shared project data
+# -----------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Cairo Metro Planner",
-    page_icon=None,
+    page_title="Cairo Metro Journey Planner",
+    page_icon="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMEUyNzQ3Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUQ1RkQxIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTUiIGZpbGw9InVybCgjZykiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNCAxMykgc2NhbGUoMS41KSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI1IiB5PSIzIiB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHJ4PSI0Ii8+PHBhdGggZD0iTTUgMTFoMTQiLz48cGF0aCBkPSJNOSAyMWwyLTRNMTUgMjFsLTItNCIvPjxjaXJjbGUgY3g9IjkiIGN5PSIxNCIgcj0iLjciIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIxNSIgY3k9IjE0IiByPSIuNyIgZmlsbD0iI2ZmZiIvPjwvZz48L3N2Zz4=",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
-ROUTES = {
+LINE_ROUTES = {
     "Line 1": blue_line_1,
     "Line 2": red_line_2,
     "Line 3": green_line_3,
@@ -28,359 +110,1042 @@ ROUTES = {
     "Line 3 - Cairo University": line_3_branches["Cairo University"],
 }
 LINE_COLORS = {
-    "Line 1": "#2563EB",
-    "Line 2": "#D97706",
-    "Line 3": "#059669",
+    "Line 1": "#1677D2",
+    "Line 2": "#D93445",
+    "Line 3": "#15966A",
+    "Line 3 - Rod El Farag": "#15966A",
+    "Line 3 - Cairo University": "#15966A",
 }
-TRANSFER_COLOR = "#7C3AED"
 
-st.markdown("""
-<style>
-:root { --ink:#17243A; --muted:#718096; --line:#E4EAF2; --paper:#F4F7FB;
-        --navy:#172B4D; --blue:#315E9B; --white:#FFFFFF; }
-.stApp { background:var(--paper); color:var(--ink); }
-header, footer, #MainMenu {visibility:hidden;}
-.block-container {padding:1.0rem 1.35rem 0.6rem 1.35rem; max-width:100%;}
-h1,h2,h3,p,label { color:var(--ink); }
-.metro-head {display:flex;justify-content:space-between;align-items:center;
-  background:linear-gradient(110deg,#142B4A,#254D78); color:white;
-  border-radius:15px;padding:15px 21px;margin-bottom:12px;}
-.metro-head * {color:white!important;margin:0;}
-.metro-head .sub {font-size:12px;color:#D8E5F4!important;margin-top:4px;}
-.panel {background:white;border:1px solid var(--line);border-radius:13px;
-  padding:13px 14px;box-shadow:0 3px 14px rgba(25,45,75,.045);height:100%;}
-.panel-title {font-size:15px;font-weight:750;margin:0 0 9px 0;color:#1D3557;}
-.small-note {font-size:11px;color:#718096;}
-.metric {background:#F5F8FC;border:1px solid #E7EDF5;border-radius:10px;
-  padding:8px 10px;text-align:center;}
-.metric .v {font-size:20px;font-weight:800;color:#1E4777;}
-.metric .k {font-size:10px;color:#718096;}
-.station-pill {display:inline-block;padding:5px 8px;border-radius:7px;
-  margin:2px;background:#EEF3F9;color:#203B5D;font-size:11px;font-weight:650;}
-.stTextInput input,.stNumberInput input,.stSelectbox div[data-baseweb="select"] {
-  border-radius:8px!important;border-color:#D8E1EC!important;}
-.stButton>button {border-radius:8px;border:1px solid #D5DFEA;background:#F7F9FC;
-  color:#24466F;font-weight:650;min-height:34px;}
-.stButton>button:hover {border-color:#315E9B;color:#173D6A;background:#EDF4FC;}
-div[data-testid="stDataFrame"] {border:1px solid #E7EDF5;border-radius:8px;}
-div[data-testid="stExpander"] {border:1px solid #E3EAF2;border-radius:9px;background:white;}
-div[data-testid="stAlert"] {padding:7px 11px;}
-hr {margin:8px 0;border-color:#E8EDF4;}
-[data-testid="stVerticalBlock"] {gap:.45rem;}
-</style>
-""", unsafe_allow_html=True)
+# Create display metadata from the original metro data, without importing
+# main.py (which is a command-line program and is not needed by the UI).
+STATIONS = get_stations()
+stats = get_statistics()
+df = stats["df"]
 
-st.markdown("""
-<div class="metro-head">
-  <div>
-    <div style="font-size:23px;font-weight:800;letter-spacing:.2px">CAIRO METRO PLANNER</div>
-    <div class="sub">Journey intelligence · Station directory · Network data structures</div>
-  </div>
-  <div style="text-align:right;font-size:11px;opacity:.9">CAIRO<br>METRO NETWORK</div>
-</div>
-""", unsafe_allow_html=True)
+interchange_df = stats["interchange_df"]
 
-# One persistent Stack for Undo operations.
-if "metro_undo" not in st.session_state:
-    st.session_state.metro_undo = Stack()
-if "station_page" not in st.session_state:
-    st.session_state.station_page = 0
-if "from_text" not in st.session_state:
-    st.session_state.from_text = "El Marg"
-if "to_text" not in st.session_state:
-    st.session_state.to_text = "Saad Zaghloul"
+STATION_NAMES = list(STATIONS.keys())
 
-def family(line):
-    return line.split(" - ")[0]
+HASH_TABLE = Hashtable()
+for station_obj in STATIONS.values():
+    HASH_TABLE.add(station_obj)
 
-def rebuild_station_structures():
-    """Refresh the project's Station objects, HashTable and BST after edits."""
-    project.stations.clear()
-    for line_name, route in ROUTES.items():
-        for station_name in route:
-            if station_name not in project.stations:
-                project.stations[station_name] = Station(station_name)
-            project.stations[station_name].add_line(line_name)
-    for station in project.stations.values():
-        station.is_interchange = len(station.lines) > 1
-    project.stations_list[:] = list(project.stations.keys())
-    project.hash_obj.array = [None] * project.hash_obj.size
-    for station in project.stations.values():
-        project.hash_obj.add(station)
-    project.bst.root = None
-    for station_name in project.stations:
-        project.bst.insert(station_name)
+MERGE_SORT = Merge_sort()
+SORTED_STATIONS = MERGE_SORT.merge_algo(STATION_NAMES.copy())
 
-def all_station_names():
-    # Merge Sort is used for the alphabetical directory.
-    return project.merge_sort.merge_algo(project.stations_list.copy())
+INTERCHANGES = [
+    name for name, item in STATIONS.items()
+    if item.is_interchange
+]
 
-def resolve_station(raw, names):
-    raw = raw.strip().casefold()
-    if not raw:
-        return None
-    return next((name for name in names if name.casefold() == raw), None)
 
-def get_station_from_hash(name):
-    """Hash-table lookup with quadratic probing, without console printing."""
-    if not name:
-        return None
-    start = project.hash_obj.hash_function(name)
-    for i in range(project.hash_obj.size):
-        idx = (start + i * i) % project.hash_obj.size
-        item = project.hash_obj.array[idx]
-        if item is None:
-            return None
-        if item.name.casefold() == name.casefold():
-            return item
-    return None
 
-def suggestions(query, names, limit=5):
-    q = query.strip().casefold()
-    if not q:
-        return []
-    starts = [n for n in names if n.casefold().startswith(q)]
-    contains = [n for n in names if q in n.casefold() and n not in starts]
-    return (starts + contains)[:limit]
+# -----------------------------------------------------------------------------
+# Styling
+# -----------------------------------------------------------------------------
+st.markdown(
+    """
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap');
+      :root { --ink:#0F1E36; --muted:#64748B; --line:#E2E8F2; --paper:#F3F6FB;
+              --navy:#0E2747; --blue:#1D5FD1; --teal:#0EA5A4; --amber:#F59E0B; }
+      .stApp { background: radial-gradient(1100px 480px at 88% -8%, #DCEAFF 0%, rgba(243,246,251,0) 62%), var(--paper);
+               color: var(--ink); }
+      .block-container { padding-top: 2.2rem; max-width: 1280px; }
+      h1, h2, h3 { font-family: 'Syne', sans-serif !important; color: var(--ink); letter-spacing: -.01em; }
+      h1 { font-weight: 800 !important; }
+      p, label, div { font-family: 'DM Sans', sans-serif; }
 
-def add_station(line, at_start, name, minutes):
-    route = ROUTES[line]
-    neighbour = route[0] if at_start else route[-1]
-    if name.casefold() in {n.casefold() for n in project.stations_list}:
-        raise ValueError("This station already exists.")
-    if (name, neighbour) in times.travel_times.get(line, {}) or (neighbour, name) in times.travel_times.get(line, {}):
-        raise ValueError("A connection for this station already exists.")
-    if at_start:
-        route.insert(0, name)
-        edge = Edge(name, neighbour, line, minutes, minutes)
-        times.travel_times.setdefault(line, {})[(name, neighbour)] = minutes
+      /* Sidebar */
+      [data-testid="stSidebar"] { background: linear-gradient(180deg,#FFFFFF 0%,#F2F7FE 100%);
+                                  border-right: 1px solid #E1E8F3; box-shadow: 4px 0 24px rgba(15,30,54,.04); }
+      .brand { display:flex; align-items:center; gap:.75rem; margin:.15rem 0 .2rem 0; }
+      .brand .badge { width:42px; height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+                      background:linear-gradient(135deg,#0E2747,#1D5FD1); box-shadow:0 8px 18px rgba(29,95,209,.30); }
+      .brand-name { font-family:'Syne',sans-serif; font-weight:800; font-size:1.3rem; color:var(--ink); line-height:1.1; }
+      [data-testid="stSidebar"] div[role="radiogroup"] > label { padding:.55rem .8rem; border-radius:12px; margin:.14rem 0;
+                      border:1px solid transparent; transition:all .15s ease; }
+      [data-testid="stSidebar"] div[role="radiogroup"] > label:hover { background:#EAF2FE; }
+      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
+                      background:linear-gradient(90deg,#DFEBFF,#EDF4FF); border-color:#BFD5F6; }
+      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p { color:#123C80; font-weight:700; }
+
+      /* Hero */
+      .hero { position:relative; overflow:hidden; padding: 1.7rem 1.9rem; border-radius: 22px; color: white; margin-bottom: 1.1rem;
+              background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjQwIDI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNDAgMTkwIEgyMzAgTDMwMCAxMjAgSDQ3MCBMNTQwIDUwIEg2MjAiIHN0cm9rZT0iIzREQTNGRiIgc3Ryb2tlLXdpZHRoPSI2IiBvcGFjaXR5PSIuNTUiLz48cGF0aCBkPSJNMTEwIDIwIFYxMDAgTDE3MCAxNjAgSDQwMCBMNDYwIDIyMCIgc3Ryb2tlPSIjRkY2QjdEIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii40NSIvPjxwYXRoIGQ9Ik0yMCAxMTAgSDIxMCBMMjcwIDUwIEg0MjAgTDQ4MCAxMTAgSDYwMCIgc3Ryb2tlPSIjMkRENEEwIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii41Ii8+PGcgZmlsbD0iIzBGMkI0RCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9Ii45Ij48Y2lyY2xlIGN4PSIyMzAiIGN5PSIxOTAiIHI9IjciLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI0NzAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI1NDAiIGN5PSI1MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjE3MCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjI3MCIgY3k9IjUwIiByPSI3Ii8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iNTAiIHI9IjciLz48Y2lyY2xlIGN4PSIyMTAiIGN5PSIxMTAiIHI9IjciLz48Y2lyY2xlIGN4PSI0ODAiIGN5PSIxMTAiIHI9IjciLz48L2c+PC9zdmc+") no-repeat right -20px center / auto 125%,
+                          linear-gradient(115deg,#0A1F3C 0%,#12335C 55%,#1A5C94 100%);
+              box-shadow: 0 18px 40px rgba(14,39,71,.22); }
+      .hero h1 { color: white !important; margin: 0; font-size: 2.2rem; }
+      .hero p { color: #D3E3F8; margin: .5rem 0 0 0; max-width: 560px; }
+      .eyebrow { color: #7CC2FF; font-size: .75rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+
+      /* Cards */
+      .metric-card { position:relative; overflow:hidden; background: white; border: 1px solid var(--line);
+                     border-radius: 16px; padding: 1rem 1.15rem 1rem 1.3rem; min-height: 112px;
+                     box-shadow: 0 6px 18px rgba(15,30,54,.05); }
+      .metric-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px;
+                             background: linear-gradient(180deg,#1D5FD1,#0EA5A4); }
+      .metric-label { color: var(--muted); font-size: .76rem; font-weight: 700; letter-spacing:.06em; }
+      .metric-value { color: var(--ink); font-family: 'Syne',sans-serif; font-size: 1.9rem; font-weight: 800; margin-top: .25rem; }
+      .soft-card { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.2rem;
+                   box-shadow: 0 6px 18px rgba(15,30,54,.05); transition: transform .15s ease, box-shadow .15s ease; }
+      .soft-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(15,30,54,.10); }
+      .soft-card h3 { margin: .55rem 0 .25rem 0; font-size: 1.15rem; }
+      .icon-badge { width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+                    background:linear-gradient(135deg,#E3EEFF,#D4F3F0); }
+      .small-muted { color: var(--muted); font-size: .86rem; }
+      .route-step { padding: .6rem .85rem; margin: .3rem 0; border-left: 4px solid #CBD5E1; background: white;
+                    border-radius: 0 12px 12px 0; box-shadow: 0 3px 10px rgba(15,30,54,.04); }
+      .route-step.start { border-left-color: #15966A; }
+      .route-step.end { border-left-color: #D93445; }
+      .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:.4rem; vertical-align:middle;
+             box-shadow:0 0 0 3px rgba(100,116,139,.15); background:#64748B; }
+      .dot.start { background:#15966A; box-shadow:0 0 0 3px rgba(21,150,106,.20); }
+      .dot.end { background:#D93445; box-shadow:0 0 0 3px rgba(217,52,69,.20); }
+      .dot.mid { background:#1D5FD1; box-shadow:0 0 0 3px rgba(29,95,209,.16); }
+      .pill { display:inline-block; border-radius:99px; padding:.2rem .65rem;
+              background:#E4EEFD; color:#1B4283; font-size:.75rem; font-weight:700; }
+
+      /* Controls */
+      div.stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+              background: linear-gradient(135deg,#0E2747,#1D5FD1); border: none; color: white; border-radius: 12px;
+              font-weight: 700; box-shadow: 0 8px 18px rgba(29,95,209,.28); }
+      div.stButton > button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
+              filter: brightness(1.08); box-shadow: 0 10px 22px rgba(29,95,209,.36); }
+      div.stButton > button { border-radius: 12px; }
+      div[data-baseweb="select"] > div, div[data-baseweb="input"] > div { border-radius: 11px !important;
+              border-color: #D3DDEC !important; background: white; }
+      div[data-baseweb="input"]:focus-within > div { border-color: #1D5FD1 !important; box-shadow: 0 0 0 3px rgba(29,95,209,.14); }
+      div[data-testid="stPlotlyChart"] { background: white; border: 1px solid var(--line); border-radius: 18px;
+              padding: .4rem; box-shadow: 0 10px 28px rgba(15,30,54,.07); overflow: hidden; }
+      div[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+      div[data-testid="stExpander"] { border: 1px solid var(--line); border-radius: 14px; background: white; }
+      div[data-testid="stAlert"] { border-radius: 12px; }
+      hr { border-color: #E2E8F2; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+def metric_card(label, value, note=""):
+    st.markdown(
+        f'<div class="metric-card"><div class="metric-label">{label}</div>'
+        f'<div class="metric-value">{value}</div><div class="small-muted">{note}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+ICON_BODIES = {
+    "train": '<rect x="5" y="3" width="14" height="14" rx="4"/><path d="M5 11h14"/><path d="M9 21l2-4M15 21l-2-4"/>'
+             '<circle cx="9" cy="14" r=".7" fill="COLOR"/><circle cx="15" cy="14" r=".7" fill="COLOR"/>',
+    "route": '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "network": '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>'
+               '<path d="M12 7.5V12M12 12l-5.5 5M12 12l5.5 5"/>',
+}
+
+
+def icon(name, color="#1D5FD1", size=22):
+    """Inline SVG icon (not an emoji), delivered as a data-URI image."""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + color + '" '
+        'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+        + ICON_BODIES[name].replace("COLOR", color) + "</svg>"
+    )
+    data = base64.b64encode(svg.encode()).decode()
+    return f'<img src="data:image/svg+xml;base64,{data}" width="{size}" height="{size}" alt="">'
+
+
+def line_family(line):
+    return line.split(" - ")[0] if line else "Unknown line"
+
+
+def count_transfers(path):
+    """Count changes between main line families (not Line 3 branches)."""
+    transfers = []
+    previous_line = None
+    for leg in path:
+        source, _destination, line = leg[:3]
+        if previous_line is not None and line_family(previous_line) != line_family(line):
+            transfers.append((source, previous_line, line))
+        previous_line = line
+    return transfers
+
+
+def make_network_positions(readable=False):
+    """Create stable coordinates from the real graph; spread nodes for journey maps."""
+    network = nx.Graph()
+    network.add_nodes_from(STATION_NAMES)
+    for source in graph.get_nodes():
+        for edge in graph.neighbours(source):
+            destination = edge.get_destination()
+            if source != destination:
+                network.add_edge(source, destination)
+    if readable:
+        # A force-directed layout spreads dense station clusters more clearly.
+        return nx.kamada_kawai_layout(network, scale=2.4)
+    return nx.spring_layout(network, seed=19, k=0.62, iterations=100)
+
+
+@st.cache_resource
+def get_positions(readable=False):
+    return make_network_positions(readable=readable)
+
+
+def draw_network(highlight_path=None, mst=False, height=620, readable=False):
+    """Draw the full metro network; optionally emphasize a journey or MST."""
+    positions = get_positions(readable=readable)
+    layout_network = nx.Graph()
+    layout_network.add_nodes_from(STATION_NAMES)
+    for graph_source in graph.get_nodes():
+        for graph_edge in graph.neighbours(graph_source):
+            graph_destination = graph_edge.get_destination()
+            if graph_source != graph_destination:
+                layout_network.add_edge(graph_source, graph_destination)
+    network_neighbors = layout_network.neighbors
+    figure = go.Figure()
+    highlight_path = highlight_path or []
+
+    if mst:
+        for edge in kruskal.edges():
+            x0, y0 = positions[edge.src]
+            x1, y1 = positions[edge.dest]
+            figure.add_trace(go.Scatter(
+                x=[x0, x1], y=[y0, y1], mode="lines",
+                line=dict(color="#E3A52D", width=3),
+                hoverinfo="text", text=[f"{edge.src} ↔ {edge.dest}<br>Estimated cost: {edge.construction_cost}"] * 2,
+                showlegend=False,
+            ))
     else:
-        route.append(name)
-        edge = Edge(neighbour, name, line, minutes, minutes)
-        times.travel_times.setdefault(line, {})[(neighbour, name)] = minutes
-    graph.add_node(name)
-    graph.add_edge(edge)
-    rebuild_station_structures()
-    st.session_state.metro_undo.push({
-        "name": name, "line": line, "at_start": at_start,
-        "neighbour": neighbour, "minutes": minutes
-    })
+        # Plot each physical connection once, grouped by its metro line.
+        grouped = defaultdict(list)
+        seen = set()
+        for source in graph.get_nodes():
+            for edge in graph.neighbours(source):
+                destination = edge.get_destination()
+                key = tuple(sorted((source, destination))) + (edge.line,)
+                if key in seen:
+                    continue
+                seen.add(key)
+                grouped[edge.line].append((source, destination))
+        for line_name, connections in grouped.items():
+            xs, ys = [], []
+            for source, destination in connections:
+                x0, y0 = positions[source]
+                x1, y1 = positions[destination]
+                xs.extend([x0, x1, None])
+                ys.extend([y0, y1, None])
+            figure.add_trace(go.Scatter(
+                x=xs, y=ys, mode="lines", name=line_name,
+                line=dict(color=LINE_COLORS.get(line_name, "#8392A8"), width=3),
+                hoverinfo="name", opacity=0.78,
+            ))
 
-def undo_last_station():
-    if st.session_state.metro_undo.isEmpty():
-        return
-    item = st.session_state.metro_undo.pop()
-    name, line = item["name"], item["line"]
-    route = ROUTES[line]
-    if item["at_start"] and route[0] == name:
-        route.pop(0)
-        times.travel_times[line].pop((name, item["neighbour"]), None)
-    elif not item["at_start"] and route[-1] == name:
-        route.pop()
-        times.travel_times[line].pop((item["neighbour"], name), None)
-    graph.edges.pop(name, None)
-    for node in list(graph.edges):
-        graph.edges[node] = [e for e in graph.edges[node] if e.get_destination() != name]
-    rebuild_station_structures()
+        # Overlay the selected journey on top of the full network.
+        if highlight_path:
+            hx, hy = [], []
+            for source, destination, *_rest in highlight_path:
+                x0, y0 = positions[source]
+                x1, y1 = positions[destination]
+                hx.extend([x0, x1, None])
+                hy.extend([y0, y1, None])
+            figure.add_trace(go.Scatter(
+                x=hx, y=hy, mode="lines", name="Selected journey",
+                line=dict(color="#F0A52B", width=7), hoverinfo="skip",
+            ))
 
-def draw_journey(path):
+    # All station dots and labels.
+    node_x, node_y, node_text, node_colors, node_sizes = [], [], [], [], []
+    route_stations = set()
+    transfer_stations = {item[0] for item in count_transfers(highlight_path)}
+    for item in highlight_path:
+        route_stations.update([item[0], item[1]])
+    for name in STATION_NAMES:
+        x, y = positions[name]
+        node_x.append(x); node_y.append(y); node_text.append(name)
+        if name in transfer_stations:
+            node_colors.append("#8B5CF6")
+        else:
+            node_colors.append("#F0A52B" if name in route_stations else ("#17243B" if STATIONS[name].is_interchange else "#FFFFFF"))
+        node_sizes.append(15 if name in transfer_stations else (12 if name in route_stations else (10 if STATIONS[name].is_interchange else 7)))
+    label_positions = ["top center"] * len(STATION_NAMES)
+    if readable:
+        # Put each station label in the least-used direction around that node.
+        directions = [
+            "top center", "top right", "middle right", "bottom right",
+            "bottom center", "bottom left", "middle left", "top left",
+        ]
+        for index, name in enumerate(STATION_NAMES):
+            neighbor_directions = []
+            for neighbor in network_neighbors(name):
+                dx = positions[neighbor][0] - positions[name][0]
+                dy = positions[neighbor][1] - positions[name][1]
+                if dx or dy:
+                    angle = (math.atan2(dy, dx) + 2 * math.pi) % (2 * math.pi)
+                    neighbor_directions.append(int(round(angle / (math.pi / 4))) % 8)
+            counts = [neighbor_directions.count(direction) for direction in range(8)]
+            label_positions[index] = directions[counts.index(min(counts))]
+
+    figure.add_trace(go.Scatter(
+        x=node_x, y=node_y, mode="markers+text", text=node_text,
+        textposition=label_positions, textfont=dict(size=7 if readable else 8, color="#334155"),
+        marker=dict(size=node_sizes, color=node_colors, line=dict(color="#42536B", width=1.2)),
+        hovertemplate="%{text}<extra></extra>", name="Stations",
+    ))
+
+    if highlight_path:
+        first, last = highlight_path[0][0], highlight_path[-1][1]
+        for name, color, label in [(first, "#15966A", "Start"), (last, "#D93445", "Destination")]:
+            x, y = positions[name]
+            figure.add_trace(go.Scatter(
+                x=[x], y=[y], mode="markers+text", text=[label],
+                textposition="bottom center", marker=dict(size=17, color=color, line=dict(color="white", width=2)),
+                showlegend=False, hovertemplate=f"{label}: {name}<extra></extra>",
+            ))
+
+    figure.update_layout(
+        height=height, margin=dict(l=8, r=8, t=12, b=8),
+        paper_bgcolor="white", plot_bgcolor="white",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        xaxis=dict(visible=False), yaxis=dict(visible=False, scaleanchor="x", scaleratio=1),
+        hovermode="closest",
+    )
+    return figure
+
+
+def show_route_result(path, total_time=None, mode="fewest"):
     if path is None:
-        st.warning("No route was found between these stations.")
+        st.error("No journey was found. Please check the selected stations.")
         return
     if not path:
-        st.success("You are already at your destination.")
+        st.success("You are already at your destination. No stops are needed.")
         return
-    dot = [
-        "digraph Journey {",
-        'rankdir=LR; bgcolor="transparent"; pad="0.15"; nodesep="0.28"; ranksep="0.35";',
-        'node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10, margin="0.12,0.08", fontcolor="white", color="white"];',
-        'edge [fontname="Arial", fontsize=8, arrowsize=.65, penwidth=2.3];'
-    ]
-    for i, (src, dst, line, mins) in enumerate(path):
-        col = LINE_COLORS.get(family(line), "#315E9B")
-        if i == 0:
-            dot.append(f'"{src}" [fillcolor="#17365D", shape=oval, label="START\\n{src}"];')
-        last = i == len(path) - 1
-        changes = not last and family(path[i+1][2]) != family(line)
-        if last:
-            dot.append(f'"{dst}" [fillcolor="#17365D", shape=oval, label="DESTINATION\\n{dst}"];')
-        elif changes:
-            dot.append(f'"{dst}" [fillcolor="{TRANSFER_COLOR}", peripheries=2, label="{dst}\\nTRANSFER"];')
-        else:
-            dot.append(f'"{dst}" [fillcolor="{col}", label="{dst}"];')
-        dot.append(f'"{src}" -> "{dst}" [color="{col}", fontcolor="{col}", label="{mins} min"];')
-    dot.append("}")
-    st.graphviz_chart("\n".join(dot), use_container_width=True)
 
-names = all_station_names()
-lookup = {n.casefold(): n for n in names}
+    transfers = count_transfers(path)
+    start, destination = path[0][0], path[-1][1]
+    col_a, col_b, col_c, col_d = st.columns(4)
+    with col_a:
+        metric_card("STATIONS IN ROUTE", len(path) + 1)
+    with col_b:
+        metric_card("STOPS", len(path))
+    with col_c:
+        metric_card("LINE CHANGES", len(transfers))
+    with col_d:
+        metric_card("TRAVEL TIME", f"{total_time} min" if total_time is not None else "—", "Including transfers" if mode == "fastest" else "Not calculated for BFS")
 
-# Main layout: directory | journey | station information
-left, center, right = st.columns([1.05, 2.25, 1.12], gap="small")
-
-with left:
-    st.markdown('<div class="panel"><div class="panel-title">STATION DIRECTORY · A–Z</div>', unsafe_allow_html=True)
-    st.caption(f"{len(names)} stations · sorted using Merge Sort")
-    # Existing metro map image from the supplied project folder.
-    map_path = __import__("pathlib").Path(__file__).with_name("cairo_metro.jfif")
-    if map_path.exists():
-        st.image(str(map_path), caption="Cairo Metro Network Map", use_container_width=True)
-    else:
-        st.caption("Metro map image not found beside app.py (cairo_metro.jfif).")
-    page_size = 13
-    page_count = max(1, (len(names) + page_size - 1) // page_size)
-    st.session_state.station_page = min(st.session_state.station_page, page_count - 1)
-    p1, p2, p3 = st.columns([1, 2, 1])
-    with p1:
-        if st.button("‹", key="prev_page", disabled=st.session_state.station_page == 0, use_container_width=True):
-            st.session_state.station_page -= 1
-            st.rerun()
-    with p2:
-        st.markdown(f"<div style='text-align:center;padding-top:7px;font-size:11px;color:#60738B'>PAGE {st.session_state.station_page+1} / {page_count}</div>", unsafe_allow_html=True)
-    with p3:
-        if st.button("›", key="next_page", disabled=st.session_state.station_page >= page_count-1, use_container_width=True):
-            st.session_state.station_page += 1
-            st.rerun()
-    start_idx = st.session_state.station_page * page_size
-    for i, station_name in enumerate(names[start_idx:start_idx+page_size], start=start_idx+1):
-        st.markdown(
-            f'<div style="display:flex;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid #F0F3F7">'
-            f'<span style="font-size:10px;color:#9AA8B8;width:19px">{i:02}</span>'
-            f'<span style="font-size:11px;font-weight:600;color:#294563">{station_name}</span></div>',
-            unsafe_allow_html=True
+    map_col, detail_col = st.columns([1.65, 1])
+    with map_col:
+        st.markdown("#### Metro network · selected route highlighted")
+        st.plotly_chart(
+            draw_network(path, readable=True),
+            use_container_width=True,
+            config={"displayModeBar": False},
         )
-    st.markdown('</div>', unsafe_allow_html=True)
+    with detail_col:
+        st.markdown("#### Your journey")
+        st.markdown("**Station-by-station route**")
+        station_sequence = [start] + [leg[1] for leg in path]
+        for station_index, station_name in enumerate(station_sequence):
+            is_start = station_index == 0
+            is_destination = station_index == len(station_sequence) - 1
+            marker = (
+                '<span class="dot start"></span>' if is_start
+                else ('<span class="dot end"></span>' if is_destination else '<span class="dot mid"></span>')
+            )
+            station_label = "Starting station" if is_start else ("Destination" if is_destination else "Station")
+            detail_html = ""
 
-with center:
-    st.markdown('<div class="panel"><div class="panel-title">PLAN YOUR JOURNEY</div>', unsafe_allow_html=True)
-    fcol, tcol = st.columns(2)
-    with fcol:
-        from_text = st.text_input("FROM · Type station name", key="from_text", placeholder="Start typing...")
-    with tcol:
-        to_text = st.text_input("TO · Type station name", key="to_text", placeholder="Start typing...")
-    source = resolve_station(from_text, names)
-    destination = resolve_station(to_text, names)
-    sug1, sug2 = st.columns(2)
-    with sug1:
-        if from_text.strip() and not source:
-            matches = suggestions(from_text, names, 4)
-            st.caption("Suggestions: " + (" · ".join(matches) if matches else "No matches"))
-    with sug2:
-        if to_text.strip() and not destination:
-            matches = suggestions(to_text, names, 4)
-            st.caption("Suggestions: " + (" · ".join(matches) if matches else "No matches"))
-    if source and destination:
-        fast_result = fastest_journey(source, destination)
-        few_path = fewest_stops(source, destination)
-        if fast_result:
-            fast_path, total_minutes = fast_result
-            changes = sum(1 for a, b in zip(fast_path, fast_path[1:]) if family(a[2]) != family(b[2]))
-            m1, m2, m3 = st.columns(3)
-            for col, value, label in [
-                (m1, f"{len(fast_path)}", "STOPS"),
-                (m2, f"{total_minutes} min", "FASTEST TIME"),
-                (m3, f"{changes}", "TRANSFERS"),
-            ]:
-                with col:
-                    st.markdown(f'<div class="metric"><div class="v">{value}</div><div class="k">{label}</div></div>', unsafe_allow_html=True)
-            st.markdown("<div style='font-size:12px;font-weight:700;color:#294563;margin:9px 0 3px'>JOURNEY GRAPH · SHORTEST-TIME ROUTE (DIJKSTRA)</div>", unsafe_allow_html=True)
-            draw_journey(fast_path)
-            transfer_points = [b for a, b in zip(fast_path, fast_path[1:]) if family(a[2]) != family(b[2])]
-            if transfer_points:
-                st.markdown("**Transfer at:** " + " · ".join(transfer_points))
-            else:
-                st.caption("No line changes required.")
-            with st.expander("Compare with fewest-stops route (BFS)"):
-                if few_path is None:
-                    st.write("No route found.")
+            if not is_destination:
+                leg = path[station_index]
+                next_station = leg[1]
+                line = leg[2]
+                if mode == "fastest":
+                    detail_html = (
+                        f'<div class="small-muted">Next: {html.escape(next_station)} · '
+                        f'{html.escape(line)} · {leg[3]} min travel</div>'
+                    )
                 else:
-                    st.write(f"{len(few_path)} stops using Breadth-First Search.")
-                    st.write(" → ".join([few_path[0][0]] + [edge[1] for edge in few_path]) if few_path else source)
-        else:
-            st.warning("No valid journey was found.")
-    else:
-        st.info("Enter two existing station names to display the shortest-time route.")
-    st.markdown('</div>', unsafe_allow_html=True)
+                    detail_html = (
+                        f'<div class="small-muted">Next: {html.escape(next_station)} · '
+                        f'{html.escape(line)}</div>'
+                    )
 
-with right:
-    st.markdown('<div class="panel"><div class="panel-title">STATION INTELLIGENCE</div>', unsafe_allow_html=True)
-    station_query = st.text_input("Find a station", placeholder="Type station name...", key="station_query")
-    if station_query.strip():
-        exact = resolve_station(station_query, names)
-        if exact:
-            # HashTable and BST are both used to verify/retrieve the station.
-            info = get_station_from_hash(exact)
-            tree_hit = project.bst.search(exact)
-            if info and tree_hit:
-                st.markdown(f"<div style='font-size:16px;font-weight:800;color:#1E4777'>{info.name}</div>", unsafe_allow_html=True)
-                st.caption(" · ".join(info.lines))
-                if info.is_interchange:
-                    st.success("INTERCHANGE STATION")
-                    rules = times.transfer_times.get(exact, {})
-                    if rules:
-                        for (a, b), mins in rules.items():
-                            st.markdown(f"<div style='font-size:11px;padding:3px 0;color:#465D78'>{a} ↔ {b} <b style='float:right'>{mins} min</b></div>", unsafe_allow_html=True)
-                    else:
-                        st.caption("Served by more than one route.")
-                else:
-                    st.info("Regular station · no transfer")
+            transfer_html = ""
+            if 0 < station_index < len(path):
+                previous_line = path[station_index - 1][2]
+                next_line = path[station_index][2]
+                if line_family(previous_line) != line_family(next_line):
+                    transfer_minutes = times.transfer_times.get(station_name, {}).get(
+                        (previous_line, next_line)
+                    ) if mode == "fastest" else None
+                    transfer_text = f"Change line: {previous_line} → {next_line}"
+                    if transfer_minutes is not None:
+                        transfer_text += f" · {transfer_minutes} min transfer"
+                    transfer_html = f'<div class="small-muted"><b>↔ Transfer here:</b> {html.escape(transfer_text)}</div>'
+
+            st.markdown(
+                f'<div class="route-step"><b>{marker} {html.escape(station_name)}</b>'
+                f'<div class="small-muted">{station_label}</div>{detail_html}{transfer_html}</div>',
+                unsafe_allow_html=True,
+            )
+
+        if transfers:
+            st.markdown("**Transfer points**")
+            for station_name, old_line, new_line in transfers:
+                transfer_minutes = times.transfer_times.get(station_name, {}).get(
+                    (old_line, new_line)
+                ) if mode == "fastest" else None
+                transfer_detail = f" · {transfer_minutes} min transfer" if transfer_minutes is not None else ""
+                st.write(f"• **{station_name}** — {old_line} → {new_line}{transfer_detail}")
         else:
-            hints = suggestions(station_query, names, 4)
-            st.warning("Station not found" + (": " + " · ".join(hints) if hints else ""))
-    else:
-        st.caption("Station line membership and interchange status appear here.")
-    st.markdown("<hr>", unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">NETWORK OVERVIEW</div>', unsafe_allow_html=True)
-    total_interchanges = sum(1 for s in project.stations.values() if s.is_interchange)
-    a, b = st.columns(2)
-    a.metric("Stations", len(project.stations))
-    b.metric("Interchanges", total_interchanges)
-    st.caption("Stations per line")
-    for line_name, route in ROUTES.items():
-        st.markdown(
-            f'<div style="display:flex;justify-content:space-between;font-size:10px;padding:2px 0;color:#52657D">'
-            f'<span>{line_name}</span><b>{len(route)}</b></div>',
-            unsafe_allow_html=True
+            st.caption("No line changes required.")
+
+
+# -----------------------------------------------------------------------------
+# Lighting themes (page colours only - the graph colours are not touched)
+# -----------------------------------------------------------------------------
+HERO_OVERLAY = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjQwIDI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNDAgMTkwIEgyMzAgTDMwMCAxMjAgSDQ3MCBMNTQwIDUwIEg2MjAiIHN0cm9rZT0iIzREQTNGRiIgc3Ryb2tlLXdpZHRoPSI2IiBvcGFjaXR5PSIuNTUiLz48cGF0aCBkPSJNMTEwIDIwIFYxMDAgTDE3MCAxNjAgSDQwMCBMNDYwIDIyMCIgc3Ryb2tlPSIjRkY2QjdEIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii40NSIvPjxwYXRoIGQ9Ik0yMCAxMTAgSDIxMCBMMjcwIDUwIEg0MjAgTDQ4MCAxMTAgSDYwMCIgc3Ryb2tlPSIjMkRENEEwIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii41Ii8+PGcgZmlsbD0iIzBGMkI0RCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9Ii45Ij48Y2lyY2xlIGN4PSIyMzAiIGN5PSIxOTAiIHI9IjciLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI0NzAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI1NDAiIGN5PSI1MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjE3MCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjI3MCIgY3k9IjUwIiByPSI3Ii8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iNTAiIHI9IjciLz48Y2lyY2xlIGN4PSIyMTAiIGN5PSIxMTAiIHI9IjciLz48Y2lyY2xlIGN4PSI0ODAiIGN5PSIxMTAiIHI9IjciLz48L2c+PC9zdmc+"
+
+THEMES = [
+    {
+        "name": "Light",
+        "swatch": "#4776E6",
+        "ink": "#17243B", "muted": "#64748B", "line": "#E2E8F0",
+        "paper": "#F4F7FC", "card": "#FFFFFF",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #DFEAFE 0%, transparent 65%), #F4F7FC",
+        "sidebar": "linear-gradient(180deg,#FFFFFF,#F0F5FF)",
+        "sidebar_border": "#E2E8F0",
+        "hero": "linear-gradient(115deg,#102747,#2459A6,#4776E6)",
+        "accent": "linear-gradient(180deg,#4776E6,#38BDF8)",
+        "btn": "linear-gradient(135deg,#2459A6,#4776E6)",
+        "btn_shadow": "rgba(71,118,230,.25)",
+        "badge": "linear-gradient(135deg,#102747,#4776E6)",
+        "badge2": "linear-gradient(135deg,#E5EDFF,#DDF7F5)",
+        "pill_bg": "#E8F0FF", "pill_text": "#2459A6",
+        "input_bg": "#FFFFFF", "input_border": "#D6DFEC",
+        "nav_hover": "#EDF3FF",
+        "nav_active": "linear-gradient(90deg,#E3ECFF,#F0F5FF)",
+        "nav_active_border": "#C5D6FA",
+        "nav_active_text": "#2459A6",
+    },
+    {
+        "name": "Dark",
+        "swatch": "#38BDF8",
+        "ink": "#E8EEF8", "muted": "#A0AEC0", "line": "#293750",
+        "paper": "#0B1220", "card": "#141F33",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #172D50 0%, transparent 65%), #0B1220",
+        "sidebar": "linear-gradient(180deg,#111D31,#0B1220)",
+        "sidebar_border": "#26354E",
+        "hero": "linear-gradient(115deg,#080F1D,#12345A,#075985)",
+        "accent": "linear-gradient(180deg,#38BDF8,#2DD4BF)",
+        "btn": "linear-gradient(135deg,#0284C7,#2563EB)",
+        "btn_shadow": "rgba(56,189,248,.22)",
+        "badge": "linear-gradient(135deg,#12345A,#075985)",
+        "badge2": "linear-gradient(135deg,#1D3555,#164E63)",
+        "pill_bg": "#1B3554", "pill_text": "#BAE6FD",
+        "input_bg": "#111D31", "input_border": "#344761",
+        "nav_hover": "#1B2B43",
+        "nav_active": "linear-gradient(90deg,#1C3B60,#172D4A)",
+        "nav_active_border": "#315A80",
+        "nav_active_text": "#BAE6FD",
+    },
+    {
+        "name": "Ocean",
+        "swatch": "#0D9488",
+        "ink": "#123B42", "muted": "#52777C", "line": "#CDE5E4",
+        "paper": "#EFF9F8", "card": "#FFFFFF",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #CDEFEA 0%, transparent 65%), #EFF9F8",
+        "sidebar": "linear-gradient(180deg,#FFFFFF,#E8F7F5)",
+        "sidebar_border": "#CDE5E4",
+        "hero": "linear-gradient(115deg,#073B40,#087E79,#14B8A6)",
+        "accent": "linear-gradient(180deg,#0D9488,#38BDF8)",
+        "btn": "linear-gradient(135deg,#087E79,#0D9488)",
+        "btn_shadow": "rgba(13,148,136,.23)",
+        "badge": "linear-gradient(135deg,#075E59,#0D9488)",
+        "badge2": "linear-gradient(135deg,#D7F5EF,#DDF4FF)",
+        "pill_bg": "#DDF5EF", "pill_text": "#087E79",
+        "input_bg": "#FFFFFF", "input_border": "#BBDDD8",
+        "nav_hover": "#E1F5F1",
+        "nav_active": "linear-gradient(90deg,#D5F1EA,#E8F8F5)",
+        "nav_active_border": "#A9DCD1",
+        "nav_active_text": "#087E79",
+    },
+    {
+        "name": "Sunset",
+        "swatch": "#EA580C",
+        "ink": "#43252D", "muted": "#8C6A68", "line": "#F0D9CC",
+        "paper": "#FFF7F1", "card": "#FFFEFC",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #FFE1CA 0%, transparent 65%), #FFF7F1",
+        "sidebar": "linear-gradient(180deg,#FFFEFC,#FFF0E3)",
+        "sidebar_border": "#F0D9CC",
+        "hero": "linear-gradient(115deg,#35152F,#8B3156,#E76A36)",
+        "accent": "linear-gradient(180deg,#F97316,#EC4899)",
+        "btn": "linear-gradient(135deg,#C2410C,#E85D45)",
+        "btn_shadow": "rgba(234,88,12,.22)",
+        "badge": "linear-gradient(135deg,#7C2D4E,#EA580C)",
+        "badge2": "linear-gradient(135deg,#FFE7D6,#FFE1E9)",
+        "pill_bg": "#FFE8D9", "pill_text": "#A33D18",
+        "input_bg": "#FFFEFC", "input_border": "#EBCDBB",
+        "nav_hover": "#FFEBDD",
+        "nav_active": "linear-gradient(90deg,#FFE0C8,#FFF0E3)",
+        "nav_active_border": "#F2C2A3",
+        "nav_active_text": "#A33D18",
+    },
+]
+
+
+def theme_css(t):
+    """Apply the selected theme to the complete Streamlit interface."""
+    return f"""
+    <style>
+      :root {{
+        --ink:{t['ink']};
+        --muted:{t['muted']};
+        --line:{t['line']};
+        --paper:{t['paper']};
+      }}
+
+      .stApp {{
+        background: {t['bg']} !important;
+        color: {t['ink']} !important;
+      }}
+
+      [data-testid="stHeader"] {{
+        background: transparent;
+      }}
+
+      h1, h2, h3, h4,
+      .stApp [data-testid="stMarkdownContainer"] p,
+      .stApp [data-testid="stMarkdownContainer"] li,
+      .stApp [data-testid="stWidgetLabel"] p,
+      .stApp label {{
+        color: {t['ink']} !important;
+      }}
+
+      .stApp .small-muted,
+      .stApp [data-testid="stCaptionContainer"],
+      .stApp [data-testid="stCaptionContainer"] p {{
+        color: {t['muted']} !important;
+      }}
+
+      .hero {{
+        background: url("{HERO_OVERLAY}") no-repeat right -20px center / auto 125%,
+                    {t['hero']} !important;
+      }}
+
+      .hero h1 {{ color: #FFFFFF !important; }}
+      .hero p {{ color: #E0ECF8 !important; }}
+      .eyebrow {{ color: #A5D8FF !important; }}
+
+      .metric-card, .soft-card {{
+        background: {t['card']} !important;
+        border: 1px solid {t['line']} !important;
+        color: {t['ink']} !important;
+      }}
+
+      .metric-value {{ color: {t['ink']} !important; }}
+      .metric-label {{ color: {t['muted']} !important; }}
+
+      .route-step {{
+        background: {t['card']} !important;
+        border-color: {t['line']};
+        color: {t['ink']};
+      }}
+
+      .icon-badge {{ background: {t['badge2']} !important; }}
+      .brand .badge {{ background: {t['badge']} !important; }}
+
+      .pill {{
+        background: {t['pill_bg']} !important;
+        color: {t['pill_text']} !important;
+      }}
+
+      [data-testid="stSidebar"] {{
+        background: {t['sidebar']} !important;
+        border-right: 1px solid {t['sidebar_border']} !important;
+      }}
+
+      [data-testid="stSidebar"] * {{
+        color: {t['ink']};
+      }}
+
+      [data-testid="stSidebar"] div[role="radiogroup"] > label:hover {{
+        background: {t['nav_hover']} !important;
+      }}
+
+      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {{
+        background: {t['nav_active']} !important;
+        border: 1px solid {t['nav_active_border']} !important;
+      }}
+
+      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {{
+        color: {t['nav_active_text']} !important;
+        font-weight: 700;
+      }}
+
+      div.stButton > button[kind="primary"],
+      button[data-testid="stBaseButton-primary"] {{
+        background: {t['btn']} !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        box-shadow: 0 8px 18px {t['btn_shadow']};
+        border-radius: 12px;
+      }}
+
+      button[data-testid="stBaseButton-secondary"],
+      div.stButton > button[kind="secondary"] {{
+        background: {t['card']} !important;
+        color: {t['ink']} !important;
+        border: 1px solid {t['line']} !important;
+      }}
+
+      div[data-baseweb="select"] > div,
+      div[data-baseweb="input"] > div {{
+        background: {t['input_bg']} !important;
+        border-color: {t['input_border']} !important;
+      }}
+
+      .stApp input, .stApp textarea {{
+        color: {t['ink']} !important;
+        -webkit-text-fill-color: {t['ink']} !important;
+      }}
+
+      div[data-baseweb="select"] div {{
+        color: {t['ink']} !important;
+      }}
+
+      div[data-testid="stExpander"] {{
+        background: {t['card']} !important;
+        border: 1px solid {t['line']} !important;
+      }}
+
+      div[data-testid="stExpander"] summary,
+      div[data-testid="stExpander"] summary p {{
+        color: {t['ink']} !important;
+      }}
+
+      div[data-testid="stDataFrame"] {{
+        border: 1px solid {t['line']} !important;
+      }}
+
+      hr {{ border-color: {t['line']} !important; }}
+
+      div[data-testid="stPlotlyChart"] {{
+        border: 1px solid {t['line']};
+        border-radius: 18px;
+        overflow: hidden;
+      }}
+    </style>
+    """
+
+# -----------------------------------------------------------------------------
+# Sidebar navigation
+# -----------------------------------------------------------------------------
+with st.sidebar:
+    st.markdown(
+        f'<div class="brand"><span class="badge">{icon("train", "#FFFFFF", 22)}</span>'
+        '<span class="brand-name">Cairo Metro</span></div>',
+        unsafe_allow_html=True,
+    )
+    st.caption("Journey Planner · DSA Project")
+    page = st.radio(
+        "NAVIGATION",
+        ["Home", "Journey Planner", "Station Explorer", "Network Statistics", "Network Optimization", "About"],
+        label_visibility="visible",
+    )
+    st.divider()
+    theme_index = st.session_state.get("ui_theme", 0) % len(THEMES)
+    st.markdown(
+        f"<span class='small-muted'>{THEMES[theme_index]['name']} theme · Cairo Metro network</span>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div style="display:flex;gap:.55rem;margin:.55rem 0 .35rem 0">'
+        + "".join(
+            f'<span title="{item["name"]}" style="width:18px;height:18px;border-radius:50%;background:{item["swatch"]};'
+            f'outline:{"2px solid " + item["swatch"] if i == theme_index else "2px solid transparent"};outline-offset:3px"></span>'
+            for i, item in enumerate(THEMES)
         )
-    mst = network_mst()
-    st.markdown("<hr>", unsafe_allow_html=True)
-    st.markdown(f"<div style='font-size:11px;color:#6B7D92'>KRUSKAL · NETWORK MST</div><div style='font-size:21px;font-weight:800;color:#1E4777'>{mst.total_cost()} <span style='font-size:11px;font-weight:500'>cost units</span></div>", unsafe_allow_html=True)
-    st.markdown('</div>', unsafe_allow_html=True)
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+    if st.button("Change lighting", key="ui_theme_btn", use_container_width=True):
+        st.session_state.ui_theme = (theme_index + 1) % len(THEMES)
+        st.rerun()
+    if theme_index:
+        st.markdown(theme_css(THEMES[theme_index]), unsafe_allow_html=True)
 
-# Compact controls for the existing add-station / Stack-Undo functionality.
-with st.expander("NETWORK MAINTENANCE · Add station / Undo"):
-    add_col, undo_col = st.columns([2, 1])
-    with add_col:
-        chosen_line = st.selectbox("Metro line", list(ROUTES), key="add_line")
-        position = st.radio("Connection point", ["At beginning", "At end"], horizontal=True, key="add_position")
-        new_station = st.text_input("New station name", key="new_station_name")
-        travel_minutes = st.number_input("Travel time to adjacent station (minutes)", min_value=1, max_value=60, value=5, key="new_station_time")
-        if st.button("ADD STATION", key="add_station_btn"):
-            if not new_station.strip():
-                st.error("Enter a station name.")
+
+# -----------------------------------------------------------------------------
+# Home / Dashboard
+# -----------------------------------------------------------------------------
+if page == "Home":
+    st.markdown(
+        '<div class="hero"><div class="eyebrow">SMART PUBLIC TRANSPORT</div>'
+        '<h1>Cairo Metro Journey Planner</h1>'
+        '<p>Explore the network, find the route that fits your needs, and understand how the metro connects.</p></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("### What would you like to do?")
+    cards = st.columns(3)
+    with cards[0]:
+        st.markdown(f'<div class="soft-card"><div class="icon-badge">{icon("route", "#1D5FD1", 24)}</div><h3>Plan a journey</h3><p class="small-muted">Compare the fewest-stops route with the fastest journey.</p></div>', unsafe_allow_html=True)
+    with cards[1]:
+        st.markdown(f'<div class="soft-card"><div class="icon-badge">{icon("search", "#0EA5A4", 24)}</div><h3>Explore stations</h3><p class="small-muted">Search stations using the project Hash Table and browse the A–Z list.</p></div>', unsafe_allow_html=True)
+    with cards[2]:
+        st.markdown(f'<div class="soft-card"><div class="icon-badge">{icon("network", "#7C3AED", 24)}</div><h3>Optimize the network</h3><p class="small-muted">See the minimum spanning tree selected by Kruskal’s algorithm.</p></div>', unsafe_allow_html=True)
+    st.markdown("### Cairo Metro network")
+    st.plotly_chart(draw_network(readable=True), use_container_width=True, config={"displayModeBar": False})
+
+
+# -----------------------------------------------------------------------------
+# Journey Planner
+# -----------------------------------------------------------------------------
+elif page == "Journey Planner":
+    st.title("Journey Planner")
+    st.caption("Choose your start and destination, then select the route strategy.")
+    left, right = st.columns(2)
+    with left:
+        start = st.selectbox("Starting station", SORTED_STATIONS, index=0, key="journey_start")
+    with right:
+        destination = st.selectbox("Destination station", SORTED_STATIONS, index=min(1, len(SORTED_STATIONS)-1), key="journey_end")
+    method = st.radio("Route strategy", ["Fewest Stops (BFS)", "Fastest Journey (Dijkstra)"], horizontal=True)
+    if st.button("Find my journey", type="primary", use_container_width=True):
+        if start == destination:
+            st.info("Start and destination are the same station.")
+        elif method.startswith("Fewest"):
+            path = fewest_stops(start, destination)
+            show_route_result(path, mode="fewest")
+        else:
+            result = fastest_journey(start, destination)
+            if result is None:
+                show_route_result(None, mode="fastest")
             else:
-                try:
-                    add_station(chosen_line, position == "At beginning", new_station.strip(), int(travel_minutes))
-                    st.success(f"{new_station.strip()} added. The HashTable, BST, graph and MST data are refreshed.")
-                    st.rerun()
-                except ValueError as err:
-                    st.error(str(err))
-    with undo_col:
-        st.markdown("**UNDO STACK**")
-        st.metric("Pending additions", st.session_state.metro_undo.size())
-        if st.button("UNDO LAST ADDITION", disabled=st.session_state.metro_undo.isEmpty(), use_container_width=True):
-            undo_last_station()
-            st.success("Last station addition was undone.")
-            st.rerun()
-        if not st.session_state.metro_undo.isEmpty():
-            st.caption("Top: " + st.session_state.metro_undo.stack[-1]["name"])
+                path, total = result
+                show_route_result(path, total_time=total, mode="fastest")
 
-with st.expander("TRANSFER RULES · Existing interchange connections"):
-    transfer_rows = [
-        {"Station": station, "From line": a, "To line": b, "Minutes": mins}
-        for station, rules in times.transfer_times.items()
-        for (a, b), mins in rules.items()
+
+# -----------------------------------------------------------------------------
+# Station Explorer: Hash Table search + Merge Sort A-Z
+# -----------------------------------------------------------------------------
+elif page == "Station Explorer":
+    st.title("Station Explorer")
+    st.caption("Find station details or browse the full station list in alphabetical order.")
+    query = st.text_input("Search for a station", placeholder="e.g. Sadat, Maadi, Attaba")
+    if st.button("Search station", type="primary"):
+        if not query.strip():
+            st.warning("Please enter a station name.")
+        else:
+            found = HASH_TABLE.search(query.strip())
+            if found is None:
+                st.error("Station not found. Check the spelling and try again.")
+            else:
+                a, b = st.columns(2)
+                with a: metric_card("STATION", found.name)
+                with b: metric_card("TYPE", "Interchange" if found.is_interchange else "Regular station")
+                st.markdown("**Connected line(s)**")
+                for line in found.lines:
+                    st.markdown(f'<span class="pill">{line}</span> ', unsafe_allow_html=True)
+
+    st.divider()
+    st.markdown("### All stations <span class='pill'>A–Z Sorted</span>", unsafe_allow_html=True)
+    st.caption(f"{len(SORTED_STATIONS)} stations · Sorted using the project's Merge Sort")
+    # Fill each column from top to bottom so the A–Z order reads vertically.
+    station_columns = st.columns(3)
+    rows_per_column = math.ceil(len(SORTED_STATIONS) / 3)
+    for column_index, column in enumerate(station_columns):
+        column_stations = SORTED_STATIONS[
+            column_index * rows_per_column:(column_index + 1) * rows_per_column
+        ]
+        with column:
+            for name in column_stations:
+                suffix = " · Interchange" if STATIONS[name].is_interchange else ""
+                st.markdown(
+                    f'<div class="soft-card" style="padding:.65rem .9rem;margin:.35rem 0;">'
+                    f'<b>{html.escape(name)}</b><br>'
+                    f'<span class="small-muted">{html.escape(", ".join(STATIONS[name].lines) + suffix)}</span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+
+# -----------------------------------------------------------------------------
+# Network Statistics
+# -----------------------------------------------------------------------------
+
+elif page == "Network Statistics":
+
+    st.title("Network Statistics")
+    st.caption("Overview of Cairo Metro stations across all lines.")
+
+    line_data = [
+        ("Line 1", stats["line_1"], "#1677D2"),
+        ("Line 2", stats["line_2"], "#D93445"),
+        ("Line 3", stats["line_3"], "#15966A"),
+        ("Rod El Farag", stats["rod_el_farag"], "#35B889"),
+        ("Cairo University", stats["cairo_university"], "#75C9A8"),
     ]
-    st.dataframe(transfer_rows, hide_index=True, use_container_width=True, height=220)
 
-st.markdown("<div style='text-align:center;color:#9AA8B8;font-size:10px;padding:7px'>CAIRO METRO PLANNER · Data structures in use: Merge Sort · Hash Table · BST · BFS · Dijkstra · Kruskal · Stack</div>", unsafe_allow_html=True)
+    st.subheader("Stations per Line")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        metric_card("TOTAL STATIONS", stats["total_stations"])
+
+    with col2:
+        metric_card("INTERCHANGE STATIONS", stats["total_interchanges"])
+
+    with col3:
+        metric_card("METRO LINES", 3)
+
+    fig = go.Figure()
+
+    for name, count, color in line_data:
+        fig.add_trace(go.Bar(
+            x=[name],
+            y=[count],
+            name=name,
+            marker_color=color,
+            text=[count],
+            textposition="outside",
+            textfont=dict(
+                family="DM Sans",
+                size=16,
+                color=color
+            ),
+            showlegend=False
+        ))
+
+    fig.update_layout(
+        height=430,
+        paper_bgcolor="white",
+        plot_bgcolor="white",
+        font=dict(
+            family="DM Sans",
+            size=14,
+            color="#334155"
+        ),
+        xaxis=dict(
+            title=None,
+            showticklabels=True,
+            tickfont=dict(
+                family="DM Sans",
+                size=13,
+                color="#334155"
+            ),
+            showgrid=False
+        ),
+        yaxis=dict(
+            title="Number of Stations",
+            title_font=dict(
+                family="DM Sans",
+                size=14,
+                color="#475569"
+            ),
+            tickfont=dict(
+                family="DM Sans",
+                size=12,
+                color="#64748B"
+            ),
+            gridcolor="#E9EEF5",
+            rangemode="tozero"
+        ),
+        margin=dict(l=30, r=30, t=40, b=50),
+        bargap=0.45,
+        showlegend=False
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True,
+        config={"displayModeBar": False}
+    )
+
+    st.subheader("Interchange Stations")
+
+    st.dataframe(
+        interchange_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# -----------------------------------------------------------------------------
+# Network Optimization: Kruskal / MST
+# -----------------------------------------------------------------------------
+elif page == "Network Optimization":
+    st.title("Network Optimization")
+    st.caption("How can all stations stay connected using a minimum-cost set of links?")
+    st.markdown(
+        '<div class="soft-card"><h3>What does the Minimum Spanning Tree do?</h3>'
+        '<p> Kruskal’s algorithm selects a set of existing connections that connects the whole network '
+        'without creating cycles, while minimizing the sum of the edge weights.</p>'
+        '<p class="small-muted">This is a network-design demonstration, not a passenger route.</p></div>',
+        unsafe_allow_html=True,
+    )
+    total_cost = kruskal.total_cost()
+    edge_count = len(kruskal.edges())
+    a, b, c = st.columns(3)
+    with a: metric_card("ESTIMATED CONNECTION COST", total_cost, "Assumption: travel time × 3")
+    with b: metric_card("SELECTED CONNECTIONS", edge_count, "MST edges")
+    with c: metric_card("STATIONS CONNECTED", len(STATIONS), "Target: full network")
+    st.markdown("### Minimum spanning tree")
+    st.plotly_chart(draw_network(mst=True, readable=True), use_container_width=True, config={"displayModeBar": False})
+    st.info(f"The project currently estimates each connection weight as travel time × {COST_PER_MIN}. It is not a real construction-price estimate.")
+
+    st.markdown("### Path inside the optimized network")
+    p1, p2 = st.columns(2)
+    with p1: source = st.selectbox("Source station", SORTED_STATIONS, key="mst_source")
+    with p2: target = st.selectbox("Destination station", SORTED_STATIONS, index=min(1, len(SORTED_STATIONS)-1), key="mst_target")
+    if st.button("Find MST connection path", type="primary"):
+        result = min_cost_journey(source, target)
+        if result is None:
+            st.error("No connection path was found in the MST.")
+        elif not result[0]:
+            st.success("Both selections are the same station.")
+        else:
+            path, path_cost = result
+            metric_card("ESTIMATED PATH COST", path_cost)
+            st.write(" → ".join([path[0][0]] + [item[1] for item in path]))
+            st.caption("This path follows the MST links; it is not necessarily the fastest passenger journey.")
+
+    # ---------------------------------------------------------------------
+    # Add a new station: Cost data + Stack + redrawn network graph
+    # ---------------------------------------------------------------------
+    from Stack import Stack
+    from station import Station
+    import station as station_module
+
+    def add_new_station(line_name, at_start, name, minutes):
+        """Add a station at the start/end of a line and rebuild the MST."""
+        name = " ".join(str(name).split())
+        if not name:
+            raise ValueError("Enter a station name.")
+        if name.casefold() in {n.casefold() for n in graph.get_nodes()}:
+            raise ValueError("This station already exists.")
+        minutes = int(minutes)
+        route = LINE_ROUTES[line_name]
+        neighbour = route[0] if at_start else route[-1]
+        before = kruskal.total_cost()
+        cost = _cost_module.get_cost(minutes) if hasattr(_cost_module, "get_cost") else minutes * COST_PER_MIN
+        if at_start:
+            route.insert(0, name)
+            times.travel_times.setdefault(line_name, {})[(name, neighbour)] = minutes
+            new_edge = _Edge(name, neighbour, line_name, minutes, cost)
+        else:
+            route.append(name)
+            times.travel_times.setdefault(line_name, {})[(neighbour, name)] = minutes
+            new_edge = _Edge(neighbour, name, line_name, minutes, cost)
+        graph.add_node(name)
+        graph.add_edge(new_edge)
+        _refresh_cost_data()
+        return {
+            "name": name, "line": line_name, "at_start": at_start,
+            "neighbour": neighbour, "minutes": minutes, "cost": cost,
+            "before": before, "after": _cost_module.kruskal.total_cost(),
+        }
+
+
+    if "new_station_stack" not in st.session_state:
+        st.session_state.new_station_stack = Stack()
+    new_station_stack = st.session_state.new_station_stack
+
+    st.divider()
+    st.markdown("### Add a new station")
+    st.caption("Every added station is pushed onto a Stack, and the network graph below is redrawn with it.")
+    opt_c1, opt_c2, opt_c3, opt_c4 = st.columns([1.3, 1, 1.3, 1])
+    with opt_c1: opt_line = st.selectbox("Metro line", list(LINE_ROUTES), key="opt_add_line")
+    with opt_c2: opt_position = st.radio("Connection point", ["At beginning", "At end"], key="opt_add_position")
+    with opt_c3: opt_name = st.text_input("New station name", key="opt_add_name")
+    with opt_c4: opt_minutes = st.number_input("Travel time (min)", min_value=1, max_value=60, value=5, key="opt_add_minutes")
+    if st.button("Add station", type="primary", key="opt_add_button"):
+        try:
+            opt_added = add_new_station(opt_line, opt_position == "At beginning", opt_name, opt_minutes)
+        except ValueError as opt_err:
+            st.error(str(opt_err))
+        else:
+            if opt_added["name"] not in STATIONS:
+                opt_new_obj = Station(opt_added["name"])
+                opt_new_obj.add_line(opt_line)
+                opt_new_obj.is_interchange = False
+                STATIONS[opt_added["name"]] = opt_new_obj
+                station_module.stations.setdefault(opt_added["name"], opt_new_obj)
+            new_station_stack.push(opt_added)
+            st.session_state.opt_last_added = opt_added
+            get_positions.clear()   # the layout must be recomputed with the new station
+            st.rerun()
+
+    opt_last = st.session_state.get("opt_last_added")
+    if opt_last:
+        st.success(f"{opt_last['name']} was added to {opt_last['line']} and pushed onto the Stack.")
+        k1, k2, k3, k4 = st.columns(4)
+        with k1: metric_card("MST COST BEFORE", opt_last["before"])
+        with k2: metric_card("MST COST AFTER", opt_last["after"])
+        with k3: metric_card("NEW CONNECTION COST", opt_last["cost"], f"{opt_last['minutes']} min × {COST_PER_MIN}")
+        with k4: metric_card("STATIONS IN STACK", new_station_stack.size())
+
+    if not new_station_stack.isEmpty():
+        st.markdown("### Station Stack (top first)")
+        for opt_index, opt_item in enumerate(reversed(new_station_stack.stack)):
+            opt_tag = "TOP" if opt_index == 0 else f"#{new_station_stack.size() - opt_index}"
+            st.markdown(
+                f'<div class="route-step"><b>{html.escape(opt_item["name"])}</b> <span class="pill">{opt_tag}</span>'
+                f'<div class="small-muted">{html.escape(opt_item["line"])} · {opt_item["minutes"]} min to '
+                f'{html.escape(opt_item["neighbour"])} · cost {opt_item["cost"]}</div></div>',
+                unsafe_allow_html=True,
+            )
+        st.markdown("### Metro network · new stations highlighted")
+        opt_figure = draw_network(readable=True)
+        opt_positions = get_positions(readable=True)
+        for opt_item in new_station_stack.stack:
+            if opt_item["name"] in opt_positions:
+                opt_x, opt_y = opt_positions[opt_item["name"]]
+                opt_figure.add_trace(go.Scatter(
+                    x=[opt_x], y=[opt_y], mode="markers+text", text=["New"],
+                    textposition="bottom center",
+                    marker=dict(size=17, color="#1677D2", line=dict(color="white", width=2)),
+                    showlegend=False, hovertemplate=f"New station: {opt_item['name']}<extra></extra>",
+                ))
+        st.plotly_chart(opt_figure, use_container_width=True, config={"displayModeBar": False})
+
+    with st.expander("Selected MST connections (Cost data)"):
+        opt_rows = [
+            {"From": e.src, "To": e.dest, "Line": getattr(e, "line", ""), "Cost": e.construction_cost}
+            for e in kruskal.edges()
+        ]
+        st.dataframe(pd.DataFrame(opt_rows), use_container_width=True, hide_index=True)
+
+
+# -----------------------------------------------------------------------------
+# About
+# -----------------------------------------------------------------------------
+elif page == "About":
+    st.title("About the Project")
+    st.markdown(
+        '<div class="hero"><div class="eyebrow">ELE331 · DATA STRUCTURES & ALGORITHMS</div>'
+        '<h1>Cairo Metro Journey Planner</h1>'
+        '<p>A Python application that demonstrates how data structures and graph algorithms can support metro journey planning and network analysis.</p></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("### Main algorithms and data structures")
+    tech = [
+        ("BFS", "Finds a route with the fewest stops."),
+        ("Dijkstra + Priority Queue / Heap", "Finds the fastest journey using travel and transfer times."),
+        ("Graph + Adjacency List", "Represents stations and connections."),
+        ("Hash Table", "Searches for station information."),
+        ("Merge Sort", "Sorts station names alphabetically."),
+        ("Kruskal + Union-Find", "Builds a minimum spanning tree for network optimization."),
+        ("BST", "Included in the project's station data/search work."),
+        ("Stack and Queue", "Core linear data structures used in the project algorithms."),
+    ]
+    for name, description in tech:
+        st.markdown(f"**{name}**  ")
+        st.caption(description)
+    st.markdown("### Team")
+    st.write("- Farida Montasser Ebrahim")
+    st.write("- Nardine Hany Ghetas")
+    st.write("- Noura Emad Hamdy")
+    st.caption("Built with Python and Streamlit for the ELE331 project.")

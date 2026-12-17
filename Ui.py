@@ -140,99 +140,269 @@ INTERCHANGES = [
 ]
 
 
-
 # -----------------------------------------------------------------------------
-# Styling
+# Themes
+#
+# Every colour on the page comes from ONE place: the theme dictionary below.
+# theme_css() turns the active theme into CSS variables, and all the rules in
+# BASE_CSS only use those variables. So the text, cards, buttons, inputs,
+# dropdowns, tables, alerts and Plotly charts always follow the same palette.
+# (The metro LINE colours on the graph are not themed - only the page colours.)
 # -----------------------------------------------------------------------------
-st.markdown(
-    """
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap');
-      :root { --ink:#0F1E36; --muted:#64748B; --line:#E2E8F2; --paper:#F3F6FB;
-              --navy:#0E2747; --blue:#1D5FD1; --teal:#0EA5A4; --amber:#F59E0B; }
-      .stApp { background: radial-gradient(1100px 480px at 88% -8%, #DCEAFF 0%, rgba(243,246,251,0) 62%), var(--paper);
-               color: var(--ink); }
-      .block-container { padding-top: 2.2rem; max-width: 1280px; }
-      h1, h2, h3 { font-family: 'Syne', sans-serif !important; color: var(--ink); letter-spacing: -.01em; }
-      h1 { font-weight: 800 !important; }
-      p, label, div { font-family: 'DM Sans', sans-serif; }
+HERO_OVERLAY = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjQwIDI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNDAgMTkwIEgyMzAgTDMwMCAxMjAgSDQ3MCBMNTQwIDUwIEg2MjAiIHN0cm9rZT0iIzREQTNGRiIgc3Ryb2tlLXdpZHRoPSI2IiBvcGFjaXR5PSIuNTUiLz48cGF0aCBkPSJNMTEwIDIwIFYxMDAgTDE3MCAxNjAgSDQwMCBMNDYwIDIyMCIgc3Ryb2tlPSIjRkY2QjdEIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii40NSIvPjxwYXRoIGQ9Ik0yMCAxMTAgSDIxMCBMMjcwIDUwIEg0MjAgTDQ4MCAxMTAgSDYwMCIgc3Ryb2tlPSIjMkRENEEwIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii41Ii8+PGcgZmlsbD0iIzBGMkI0RCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9Ii45Ij48Y2lyY2xlIGN4PSIyMzAiIGN5PSIxOTAiIHI9IjciLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI0NzAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI1NDAiIGN5PSI1MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjE3MCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjI3MCIgY3k9IjUwIiByPSI3Ii8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iNTAiIHI9IjciLz48Y2lyY2xlIGN4PSIyMTAiIGN5PSIxMTAiIHI9IjciLz48Y2lyY2xlIGN4PSI0ODAiIGN5PSIxMTAiIHI9IjciLz48L2c+PC9zdmc+"
 
-      /* Sidebar */
-      [data-testid="stSidebar"] { background: linear-gradient(180deg,#FFFFFF 0%,#F2F7FE 100%);
-                                  border-right: 1px solid #E1E8F3; box-shadow: 4px 0 24px rgba(15,30,54,.04); }
-      .brand { display:flex; align-items:center; gap:.75rem; margin:.15rem 0 .2rem 0; }
-      .brand .badge { width:42px; height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center;
-                      background:linear-gradient(135deg,#0E2747,#1D5FD1); box-shadow:0 8px 18px rgba(29,95,209,.30); }
-      .brand-name { font-family:'Syne',sans-serif; font-weight:800; font-size:1.3rem; color:var(--ink); line-height:1.1; }
-      [data-testid="stSidebar"] div[role="radiogroup"] > label { padding:.55rem .8rem; border-radius:12px; margin:.14rem 0;
-                      border:1px solid transparent; transition:all .15s ease; }
-      [data-testid="stSidebar"] div[role="radiogroup"] > label:hover { background:#EAF2FE; }
-      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
-                      background:linear-gradient(90deg,#DFEBFF,#EDF4FF); border-color:#BFD5F6; }
-      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p { color:#123C80; font-weight:700; }
+THEMES = [
+    {
+        "name": "Light", "swatch": "#4776E6", "scheme": "light",
+        "ink": "#17243B", "muted": "#5B6B82", "line": "#E2E8F0", "card": "#FFFFFF",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #DFEAFE 0%, transparent 65%), #F4F7FC",
+        "sidebar": "linear-gradient(180deg,#FFFFFF,#F0F5FF)", "sidebar_border": "#E2E8F0",
+        "hero": "linear-gradient(115deg,#102747,#2459A6,#4776E6)",
+        "accent": "linear-gradient(180deg,#4776E6,#38BDF8)", "accent_solid": "#2F66D0",
+        "btn": "linear-gradient(135deg,#2459A6,#3B68D6)", "btn_shadow": "rgba(71,118,230,.25)",
+        "badge": "linear-gradient(135deg,#102747,#4776E6)",
+        "badge2": "linear-gradient(135deg,#E5EDFF,#DDF7F5)",
+        "pill_bg": "#E8F0FF", "pill_text": "#2459A6",
+        "input_bg": "#FFFFFF", "input_border": "#D6DFEC",
+        "nav_hover": "#EDF3FF",
+        "nav_active": "linear-gradient(90deg,#E3ECFF,#F0F5FF)",
+        "nav_active_border": "#C5D6FA", "nav_active_text": "#2459A6",
+    },
+    {
+        "name": "Dark", "swatch": "#38BDF8", "scheme": "dark",
+        "ink": "#E8EEF8", "muted": "#A9B8CC", "line": "#2A3A55", "card": "#141F33",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #172D50 0%, transparent 65%), #0B1220",
+        "sidebar": "linear-gradient(180deg,#111D31,#0B1220)", "sidebar_border": "#26354E",
+        "hero": "linear-gradient(115deg,#080F1D,#12345A,#075985)",
+        "accent": "linear-gradient(180deg,#38BDF8,#2DD4BF)", "accent_solid": "#38BDF8",
+        "btn": "linear-gradient(135deg,#0369A1,#2563EB)", "btn_shadow": "rgba(56,189,248,.22)",
+        "badge": "linear-gradient(135deg,#12345A,#075985)",
+        "badge2": "linear-gradient(135deg,#1D3555,#164E63)",
+        "pill_bg": "#1B3554", "pill_text": "#BAE6FD",
+        "input_bg": "#111D31", "input_border": "#344761",
+        "nav_hover": "#1B2B43",
+        "nav_active": "linear-gradient(90deg,#1C3B60,#172D4A)",
+        "nav_active_border": "#315A80", "nav_active_text": "#BAE6FD",
+    },
+    {
+        "name": "Ocean", "swatch": "#0D9488", "scheme": "light",
+        "ink": "#123B42", "muted": "#4A6F73", "line": "#CDE5E4", "card": "#FFFFFF",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #CDEFEA 0%, transparent 65%), #EFF9F8",
+        "sidebar": "linear-gradient(180deg,#FFFFFF,#E8F7F5)", "sidebar_border": "#CDE5E4",
+        "hero": "linear-gradient(115deg,#073B40,#087E79,#14B8A6)",
+        "accent": "linear-gradient(180deg,#0D9488,#38BDF8)", "accent_solid": "#0D9488",
+        "btn": "linear-gradient(135deg,#066B66,#0B857C)", "btn_shadow": "rgba(13,148,136,.23)",
+        "badge": "linear-gradient(135deg,#075E59,#0D9488)",
+        "badge2": "linear-gradient(135deg,#D7F5EF,#DDF4FF)",
+        "pill_bg": "#DDF5EF", "pill_text": "#087E79",
+        "input_bg": "#FFFFFF", "input_border": "#BBDDD8",
+        "nav_hover": "#E1F5F1",
+        "nav_active": "linear-gradient(90deg,#D5F1EA,#E8F8F5)",
+        "nav_active_border": "#A9DCD1", "nav_active_text": "#087E79",
+    },
+    {
+        "name": "Sunset", "swatch": "#EA580C", "scheme": "light",
+        "ink": "#43252D", "muted": "#7F5E5C", "line": "#F0D9CC", "card": "#FFFEFC",
+        "bg": "radial-gradient(1000px 450px at 90% 0%, #FFE1CA 0%, transparent 65%), #FFF7F1",
+        "sidebar": "linear-gradient(180deg,#FFFEFC,#FFF0E3)", "sidebar_border": "#F0D9CC",
+        "hero": "linear-gradient(115deg,#35152F,#8B3156,#E76A36)",
+        "accent": "linear-gradient(180deg,#F97316,#EC4899)", "accent_solid": "#D9500F",
+        "btn": "linear-gradient(135deg,#B93A0B,#D9482F)", "btn_shadow": "rgba(234,88,12,.22)",
+        "badge": "linear-gradient(135deg,#7C2D4E,#EA580C)",
+        "badge2": "linear-gradient(135deg,#FFE7D6,#FFE1E9)",
+        "pill_bg": "#FFE8D9", "pill_text": "#A33D18",
+        "input_bg": "#FFFEFC", "input_border": "#EBCDBB",
+        "nav_hover": "#FFEBDD",
+        "nav_active": "linear-gradient(90deg,#FFE0C8,#FFF0E3)",
+        "nav_active_border": "#F2C2A3", "nav_active_text": "#A33D18",
+    },
+]
 
-      /* Hero */
-      .hero { position:relative; overflow:hidden; padding: 1.7rem 1.9rem; border-radius: 22px; color: white; margin-bottom: 1.1rem;
-              background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjQwIDI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNDAgMTkwIEgyMzAgTDMwMCAxMjAgSDQ3MCBMNTQwIDUwIEg2MjAiIHN0cm9rZT0iIzREQTNGRiIgc3Ryb2tlLXdpZHRoPSI2IiBvcGFjaXR5PSIuNTUiLz48cGF0aCBkPSJNMTEwIDIwIFYxMDAgTDE3MCAxNjAgSDQwMCBMNDYwIDIyMCIgc3Ryb2tlPSIjRkY2QjdEIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii40NSIvPjxwYXRoIGQ9Ik0yMCAxMTAgSDIxMCBMMjcwIDUwIEg0MjAgTDQ4MCAxMTAgSDYwMCIgc3Ryb2tlPSIjMkRENEEwIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii41Ii8+PGcgZmlsbD0iIzBGMkI0RCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9Ii45Ij48Y2lyY2xlIGN4PSIyMzAiIGN5PSIxOTAiIHI9IjciLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI0NzAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI1NDAiIGN5PSI1MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjE3MCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjI3MCIgY3k9IjUwIiByPSI3Ii8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iNTAiIHI9IjciLz48Y2lyY2xlIGN4PSIyMTAiIGN5PSIxMTAiIHI9IjciLz48Y2lyY2xlIGN4PSI0ODAiIGN5PSIxMTAiIHI9IjciLz48L2c+PC9zdmc+") no-repeat right -20px center / auto 125%,
-                          linear-gradient(115deg,#0A1F3C 0%,#12335C 55%,#1A5C94 100%);
-              box-shadow: 0 18px 40px rgba(14,39,71,.22); }
-      .hero h1 { color: white !important; margin: 0; font-size: 2.2rem; }
-      .hero p { color: #D3E3F8; margin: .5rem 0 0 0; max-width: 560px; }
-      .eyebrow { color: #7CC2FF; font-size: .75rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
 
-      /* Cards */
-      .metric-card { position:relative; overflow:hidden; background: white; border: 1px solid var(--line);
-                     border-radius: 16px; padding: 1rem 1.15rem 1rem 1.3rem; min-height: 112px;
-                     box-shadow: 0 6px 18px rgba(15,30,54,.05); }
-      .metric-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px;
-                             background: linear-gradient(180deg,#1D5FD1,#0EA5A4); }
-      .metric-label { color: var(--muted); font-size: .76rem; font-weight: 700; letter-spacing:.06em; }
-      .metric-value { color: var(--ink); font-family: 'Syne',sans-serif; font-size: 1.9rem; font-weight: 800; margin-top: .25rem; }
-      .soft-card { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.2rem;
-                   box-shadow: 0 6px 18px rgba(15,30,54,.05); transition: transform .15s ease, box-shadow .15s ease; }
-      .soft-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(15,30,54,.10); }
-      .soft-card h3 { margin: .55rem 0 .25rem 0; font-size: 1.15rem; }
-      .icon-badge { width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center;
-                    background:linear-gradient(135deg,#E3EEFF,#D4F3F0); }
-      .small-muted { color: var(--muted); font-size: .86rem; }
-      .route-step { padding: .6rem .85rem; margin: .3rem 0; border-left: 4px solid #CBD5E1; background: white;
-                    border-radius: 0 12px 12px 0; box-shadow: 0 3px 10px rgba(15,30,54,.04); }
-      .route-step.start { border-left-color: #15966A; }
-      .route-step.end { border-left-color: #D93445; }
-      .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:.4rem; vertical-align:middle;
-             box-shadow:0 0 0 3px rgba(100,116,139,.15); background:#64748B; }
-      .dot.start { background:#15966A; box-shadow:0 0 0 3px rgba(21,150,106,.20); }
-      .dot.end { background:#D93445; box-shadow:0 0 0 3px rgba(217,52,69,.20); }
-      .dot.mid { background:#1D5FD1; box-shadow:0 0 0 3px rgba(29,95,209,.16); }
-      .pill { display:inline-block; border-radius:99px; padding:.2rem .65rem;
-              background:#E4EEFD; color:#1B4283; font-size:.75rem; font-weight:700; }
+def current_theme():
+    """The theme chosen with the 'Change lighting' button (Light by default)."""
+    return THEMES[st.session_state.get("ui_theme", 0) % len(THEMES)]
 
-      /* Controls */
-      div.stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"] {
-              background: linear-gradient(135deg,#0E2747,#1D5FD1); border: none; color: white; border-radius: 12px;
-              font-weight: 700; box-shadow: 0 8px 18px rgba(29,95,209,.28); }
-      div.stButton > button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
-              filter: brightness(1.08); box-shadow: 0 10px 22px rgba(29,95,209,.36); }
-      div.stButton > button { border-radius: 12px; }
-      div[data-baseweb="select"] > div, div[data-baseweb="input"] > div { border-radius: 11px !important;
-              border-color: #D3DDEC !important; background: white; }
-      div[data-baseweb="input"]:focus-within > div { border-color: #1D5FD1 !important; box-shadow: 0 0 0 3px rgba(29,95,209,.14); }
-      div[data-testid="stPlotlyChart"] { background: white; border: 1px solid var(--line); border-radius: 18px;
-              padding: .4rem; box-shadow: 0 10px 28px rgba(15,30,54,.07); overflow: hidden; }
-      div[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-      div[data-testid="stExpander"] { border: 1px solid var(--line); border-radius: 14px; background: white; }
-      div[data-testid="stAlert"] { border-radius: 12px; }
-      hr { border-color: #E2E8F2; }
-    </style>
-    """,
-    unsafe_allow_html=True,
+
+FONT_IMPORT = (
+    "@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700"
+    "&family=Syne:wght@600;700;800&display=swap');"
 )
+
+BASE_CSS = """
+/* ---------- Page ---------- */
+.stApp { background: var(--bg) !important; color: var(--ink) !important; }
+[data-testid="stAppViewContainer"], [data-testid="stMain"], .main { background: transparent !important; }
+[data-testid="stHeader"] { background: transparent !important; }
+[data-testid="stHeader"] button, [data-testid="stHeader"] svg, [data-testid="stHeader"] span,
+[data-testid="stToolbar"] button, [data-testid="stToolbar"] svg { color: var(--ink) !important; }
+.block-container { padding-top: 2.2rem; max-width: 1280px; }
+h1, h2, h3, h4, h5 { font-family: 'Syne', sans-serif !important; color: var(--ink) !important; letter-spacing: -.01em; }
+h1 { font-weight: 800 !important; }
+p, label, div { font-family: 'DM Sans', sans-serif; }
+.stApp a { color: var(--accent-solid); }
+hr { border-color: var(--line) !important; }
+
+/* ---------- Text colours (inside Streamlit markdown / labels / captions) ---------- */
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li,
+.stApp [data-testid="stMarkdownContainer"] strong,
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp label { color: var(--ink) !important; }
+.stApp .small-muted,
+.stApp [data-testid="stMarkdownContainer"] p.small-muted,
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stCaptionContainer"] [data-testid="stMarkdownContainer"] p { color: var(--muted) !important; }
+
+/* ---------- Sidebar ---------- */
+[data-testid="stSidebar"] { background: var(--sidebar) !important; border-right: 1px solid var(--sidebar-border) !important;
+                            box-shadow: 4px 0 24px rgba(15,30,54,.04); }
+[data-testid="stSidebarContent"] { background: transparent !important; }
+[data-testid="stSidebar"] * { color: var(--ink); }
+.brand { display:flex; align-items:center; gap:.75rem; margin:.15rem 0 .2rem 0; }
+.brand .badge { width:42px; height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+                background: var(--badge); box-shadow:0 8px 18px rgba(29,95,209,.30); }
+.brand-name { font-family:'Syne',sans-serif; font-weight:800; font-size:1.3rem; color: var(--ink); line-height:1.1; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label { padding:.55rem .8rem; border-radius:12px; margin:.14rem 0;
+                border:1px solid transparent; transition:all .15s ease; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label:hover { background: var(--nav-hover) !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
+                background: var(--nav-active) !important; border: 1px solid var(--nav-active-border) !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {
+                color: var(--nav-active-text) !important; font-weight: 700; }
+
+/* ---------- Hero (always light text: every hero gradient is dark) ---------- */
+.hero { position:relative; overflow:hidden; padding:1.7rem 1.9rem; border-radius:22px; margin-bottom:1.1rem; color:#FFFFFF;
+        background: var(--hero-img) no-repeat right -20px center / auto 125%, var(--hero) !important;
+        box-shadow: 0 18px 40px rgba(14,39,71,.22); }
+.stApp .hero h1 { color:#FFFFFF !important; margin:0; font-size:2.2rem; }
+.stApp [data-testid="stMarkdownContainer"] .hero p { color:#E3EEFA !important; margin:.5rem 0 0 0; max-width:560px; }
+.stApp .hero .eyebrow { color:#A9DBFF !important; font-size:.75rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+
+/* ---------- Cards ---------- */
+.metric-card { position:relative; overflow:hidden; background: var(--card) !important; border:1px solid var(--line);
+               border-radius:16px; padding:1rem 1.15rem 1rem 1.3rem; min-height:112px;
+               box-shadow:0 6px 18px rgba(15,30,54,.05); }
+.metric-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background: var(--accent); }
+.metric-label { color: var(--muted) !important; font-size:.76rem; font-weight:700; letter-spacing:.06em; }
+.metric-value { color: var(--ink) !important; font-family:'Syne',sans-serif; font-size:1.9rem; font-weight:800; margin-top:.25rem; }
+.soft-card { background: var(--card) !important; border:1px solid var(--line); color: var(--ink); border-radius:16px;
+             padding:1.1rem 1.2rem; box-shadow:0 6px 18px rgba(15,30,54,.05);
+             transition: transform .15s ease, box-shadow .15s ease; }
+.soft-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(15,30,54,.10); }
+.soft-card h3 { margin:.55rem 0 .25rem 0; font-size:1.15rem; }
+.icon-badge { width:44px; height:44px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+              background: var(--badge2); }
+.small-muted { color: var(--muted); font-size:.86rem; }
+.route-step { padding:.6rem .85rem; margin:.3rem 0; border-left:4px solid var(--line); background: var(--card) !important;
+              color: var(--ink); border-radius:0 12px 12px 0; box-shadow:0 3px 10px rgba(15,30,54,.04); }
+.route-step.start { border-left-color:#15966A; }
+.route-step.end { border-left-color:#D93445; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:.4rem; vertical-align:middle;
+       box-shadow:0 0 0 3px rgba(100,116,139,.18); background:#64748B; }
+.dot.start { background:#15966A; box-shadow:0 0 0 3px rgba(21,150,106,.22); }
+.dot.end { background:#D93445; box-shadow:0 0 0 3px rgba(217,52,69,.22); }
+.dot.mid { background: var(--accent-solid); box-shadow:0 0 0 3px rgba(100,140,220,.22); }
+.stApp .pill { display:inline-block; border-radius:99px; padding:.2rem .65rem; font-size:.75rem; font-weight:700;
+               background: var(--pill-bg) !important; color: var(--pill-text) !important; }
+
+/* ---------- Buttons ---------- */
+div.stButton > button { border-radius:12px; }
+div.stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+        background: var(--btn) !important; border:none !important; border-radius:12px; font-weight:700;
+        box-shadow: 0 8px 18px var(--btn-shadow); }
+div.stButton > button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover { filter: brightness(1.08); }
+/* Button labels are <p> tags inside a markdown container, so they need their own colour rule. */
+.stApp button[data-testid="stBaseButton-primary"],
+.stApp button[data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] p,
+.stApp button[kind="primary"],
+.stApp button[kind="primary"] [data-testid="stMarkdownContainer"] p { color:#FFFFFF !important; }
+button[data-testid="stBaseButton-secondary"], div.stButton > button[kind="secondary"] {
+        background: var(--card) !important; border:1px solid var(--line) !important; }
+.stApp button[data-testid="stBaseButton-secondary"] [data-testid="stMarkdownContainer"] p,
+.stApp button[kind="secondary"] [data-testid="stMarkdownContainer"] p { color: var(--ink) !important; }
+
+/* ---------- Inputs, dropdowns, number steppers ---------- */
+div[data-baseweb="select"] > div, div[data-baseweb="input"] > div, div[data-baseweb="base-input"] {
+        background: var(--input-bg) !important; border-color: var(--input-border) !important; border-radius:11px !important; }
+div[data-baseweb="input"]:focus-within > div, div[data-baseweb="select"]:focus-within > div {
+        border-color: var(--accent-solid) !important; box-shadow: 0 0 0 1px var(--accent-solid); }
+.stApp input, .stApp textarea { color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; caret-color: var(--ink); }
+.stApp input::placeholder, .stApp textarea::placeholder { color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; opacity:.85; }
+div[data-baseweb="select"] div, div[data-baseweb="select"] span { color: var(--ink) !important; }
+div[data-baseweb="select"] svg { fill: var(--muted) !important; }
+[data-testid="stNumberInput"] button { background: var(--input-bg) !important; color: var(--ink) !important;
+        border-color: var(--input-border) !important; }
+/* The dropdown list opens in a popup layer, so it gets its own rules. */
+[data-baseweb="popover"] > div, [data-baseweb="popover"] [data-baseweb="menu"], [data-baseweb="popover"] ul {
+        background: var(--card) !important; border-radius:12px; }
+[data-baseweb="popover"] li { background: var(--card) !important; }
+[data-baseweb="popover"] li, [data-baseweb="popover"] li * { color: var(--ink) !important; }
+[data-baseweb="popover"] li:hover, [data-baseweb="popover"] li[aria-selected="true"] { background: var(--nav-hover) !important; }
+/* Radio buttons in the page (route strategy, connection point) */
+div[role="radiogroup"] label:has(input:checked) > div:first-child {
+        background-color: var(--accent-solid) !important; border-color: var(--accent-solid) !important; }
+div[role="radiogroup"] label:not(:has(input:checked)) > div:first-child {
+        background-color: var(--input-bg) !important; border-color: var(--input-border) !important; }
+
+/* ---------- Charts, tables, expanders, alerts ---------- */
+div[data-testid="stPlotlyChart"] { background: var(--card); border:1px solid var(--line); border-radius:18px;
+        padding:.4rem; box-shadow:0 10px 28px rgba(15,30,54,.07); overflow:hidden; }
+.table-wrap { overflow:auto; background: var(--card); border:1px solid var(--line); border-radius:14px;
+              box-shadow:0 6px 18px rgba(15,30,54,.05); }
+.data-table { width:100%; border-collapse:collapse; font-size:.9rem; color: var(--ink); }
+.data-table th { position:sticky; top:0; text-align:left; padding:.6rem .85rem; font-weight:700;
+                 background: var(--nav-hover); color: var(--ink); border-bottom:1px solid var(--line); }
+.data-table td { padding:.5rem .85rem; color: var(--ink); border-bottom:1px solid var(--line); }
+.data-table tbody tr:last-child td { border-bottom:none; }
+.data-table tbody tr:hover td { background: var(--nav-hover); }
+div[data-testid="stExpander"] { background: var(--card) !important; border:1px solid var(--line) !important; border-radius:14px; }
+div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary { background: transparent !important; }
+div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary p,
+div[data-testid="stExpander"] summary span { color: var(--ink) !important; }
+div[data-testid="stAlert"] { border-radius:12px; }
+"""
+
+
+def theme_css(t):
+    """Turn the active theme into CSS variables and return the full <style> block."""
+    variables = {
+        "ink": t["ink"], "muted": t["muted"], "line": t["line"], "card": t["card"],
+        "bg": t["bg"], "sidebar": t["sidebar"], "sidebar-border": t["sidebar_border"],
+        "hero": t["hero"], "accent": t["accent"], "accent-solid": t["accent_solid"],
+        "btn": t["btn"], "btn-shadow": t["btn_shadow"], "badge": t["badge"], "badge2": t["badge2"],
+        "pill-bg": t["pill_bg"], "pill-text": t["pill_text"],
+        "input-bg": t["input_bg"], "input-border": t["input_border"],
+        "nav-hover": t["nav_hover"], "nav-active": t["nav_active"],
+        "nav-active-border": t["nav_active_border"], "nav-active-text": t["nav_active_text"],
+        "hero-img": f'url("{HERO_OVERLAY}")',
+    }
+    root = ":root, .stApp {" + ";".join(f"--{k}:{v}" for k, v in variables.items()) + ";color-scheme:" + t["scheme"] + ";}"
+    return "<style>" + FONT_IMPORT + "\n" + root + "\n" + BASE_CSS + "</style>"
+
+
+# One injection for every theme (Light included), so all of them go through the same rules.
+st.markdown(theme_css(current_theme()), unsafe_allow_html=True)
 
 
 def metric_card(label, value, note=""):
     st.markdown(
         f'<div class="metric-card"><div class="metric-label">{label}</div>'
         f'<div class="metric-value">{value}</div><div class="small-muted">{note}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_table(frame, max_height=420):
+    """Theme-aware table (st.dataframe is drawn on a canvas, so CSS cannot recolour it)."""
+    headers = "".join(f"<th>{html.escape(str(column))}</th>" for column in frame.columns)
+    rows = "".join(
+        "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in row) + "</tr>"
+        for row in frame.itertuples(index=False)
+    )
+    st.markdown(
+        f'<div class="table-wrap" style="max-height:{max_height}px">'
+        f'<table class="data-table"><thead><tr>{headers}</tr></thead><tbody>{rows}</tbody></table></div>',
         unsafe_allow_html=True,
     )
 
@@ -296,6 +466,7 @@ def get_positions(readable=False):
 
 def draw_network(highlight_path=None, mst=False, height=620, readable=False):
     """Draw the full metro network; optionally emphasize a journey or MST."""
+    t = current_theme()
     positions = get_positions(readable=readable)
     layout_network = nx.Graph()
     layout_network.add_nodes_from(STATION_NAMES)
@@ -356,7 +527,8 @@ def draw_network(highlight_path=None, mst=False, height=620, readable=False):
                 line=dict(color="#F0A52B", width=7), hoverinfo="skip",
             ))
 
-    # All station dots and labels.
+    # All station dots and labels. Regular stations use the card colour and
+    # interchanges use the text colour, so both stay visible on every theme.
     node_x, node_y, node_text, node_colors, node_sizes = [], [], [], [], []
     route_stations = set()
     transfer_stations = {item[0] for item in count_transfers(highlight_path)}
@@ -368,7 +540,7 @@ def draw_network(highlight_path=None, mst=False, height=620, readable=False):
         if name in transfer_stations:
             node_colors.append("#8B5CF6")
         else:
-            node_colors.append("#F0A52B" if name in route_stations else ("#17243B" if STATIONS[name].is_interchange else "#FFFFFF"))
+            node_colors.append("#F0A52B" if name in route_stations else (t["ink"] if STATIONS[name].is_interchange else t["card"]))
         node_sizes.append(15 if name in transfer_stations else (12 if name in route_stations else (10 if STATIONS[name].is_interchange else 7)))
     label_positions = ["top center"] * len(STATION_NAMES)
     if readable:
@@ -390,8 +562,8 @@ def draw_network(highlight_path=None, mst=False, height=620, readable=False):
 
     figure.add_trace(go.Scatter(
         x=node_x, y=node_y, mode="markers+text", text=node_text,
-        textposition=label_positions, textfont=dict(size=7 if readable else 8, color="#334155"),
-        marker=dict(size=node_sizes, color=node_colors, line=dict(color="#42536B", width=1.2)),
+        textposition=label_positions, textfont=dict(size=7 if readable else 8, color=t["ink"]),
+        marker=dict(size=node_sizes, color=node_colors, line=dict(color=t["muted"], width=1.2)),
         hovertemplate="%{text}<extra></extra>", name="Stations",
     ))
 
@@ -401,39 +573,19 @@ def draw_network(highlight_path=None, mst=False, height=620, readable=False):
             x, y = positions[name]
             figure.add_trace(go.Scatter(
                 x=[x], y=[y], mode="markers+text", text=[label],
-                textposition="bottom center", marker=dict(size=17, color=color, line=dict(color="white", width=2)),
+                textposition="bottom center", textfont=dict(color=t["ink"]),
+                marker=dict(size=17, color=color, line=dict(color="white", width=2)),
                 showlegend=False, hovertemplate=f"{label}: {name}<extra></extra>",
             ))
 
-        figure.update_layout(
-            height=height,
-            margin=dict(l=8, r=8, t=12, b=8),
-
-            paper_bgcolor=ACTIVE_THEME["card"],
-            plot_bgcolor=ACTIVE_THEME["card"],
-
-            font=dict(
-                color=ACTIVE_THEME["ink"],
-                family="DM Sans"
-            ),
-
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.02,
-                xanchor="left",
-                x=0,
-                font=dict(color=ACTIVE_THEME["ink"])
-            ),
-
-            xaxis=dict(visible=False),
-            yaxis=dict(
-                visible=False,
-                scaleanchor="x",
-                scaleratio=1
-            ),
-            hovermode="closest"
-        )
+    figure.update_layout(
+        height=height, margin=dict(l=8, r=8, t=12, b=8),
+        paper_bgcolor=t["card"], plot_bgcolor=t["card"],
+        font=dict(family="DM Sans", color=t["ink"]),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(color=t["ink"])),
+        xaxis=dict(visible=False), yaxis=dict(visible=False, scaleanchor="x", scaleratio=1),
+        hovermode="closest",
+    )
     return figure
 
 
@@ -526,262 +678,6 @@ def show_route_result(path, total_time=None, mode="fewest"):
 
 
 # -----------------------------------------------------------------------------
-# Lighting themes (page colours only - the graph colours are not touched)
-# -----------------------------------------------------------------------------
-HERO_OVERLAY = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgNjQwIDI0MCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNDAgMTkwIEgyMzAgTDMwMCAxMjAgSDQ3MCBMNTQwIDUwIEg2MjAiIHN0cm9rZT0iIzREQTNGRiIgc3Ryb2tlLXdpZHRoPSI2IiBvcGFjaXR5PSIuNTUiLz48cGF0aCBkPSJNMTEwIDIwIFYxMDAgTDE3MCAxNjAgSDQwMCBMNDYwIDIyMCIgc3Ryb2tlPSIjRkY2QjdEIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii40NSIvPjxwYXRoIGQ9Ik0yMCAxMTAgSDIxMCBMMjcwIDUwIEg0MjAgTDQ4MCAxMTAgSDYwMCIgc3Ryb2tlPSIjMkRENEEwIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9Ii41Ii8+PGcgZmlsbD0iIzBGMkI0RCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9Ii45Ij48Y2lyY2xlIGN4PSIyMzAiIGN5PSIxOTAiIHI9IjciLz48Y2lyY2xlIGN4PSIzMDAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI0NzAiIGN5PSIxMjAiIHI9IjciLz48Y2lyY2xlIGN4PSI1NDAiIGN5PSI1MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjE3MCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE2MCIgcj0iNyIvPjxjaXJjbGUgY3g9IjI3MCIgY3k9IjUwIiByPSI3Ii8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iNTAiIHI9IjciLz48Y2lyY2xlIGN4PSIyMTAiIGN5PSIxMTAiIHI9IjciLz48Y2lyY2xlIGN4PSI0ODAiIGN5PSIxMTAiIHI9IjciLz48L2c+PC9zdmc+"
-THEMES = [
-    {
-        "name": "Light",
-        "swatch": "#2563EB",
-        "bg": "#F1F5F9",
-        "paper": "#FFFFFF",
-        "card": "#FFFFFF",
-        "sidebar": "#E2E8F0",
-        "sidebar_border": "#CBD5E1",
-        "hero": "linear-gradient(135deg, #DBEAFE, #EFF6FF)",
-        "ink": "#172554",
-        "muted": "#475569",
-        "line": "#CBD5E1",
-        "accent": "#2563EB",
-        "btn": "#1D4ED8",
-        "btn_shadow": "rgba(37,99,235,.22)",
-        "badge": "#DBEAFE",
-        "badge2": "#BFDBFE",
-        "pill_bg": "#DBEAFE",
-        "pill_text": "#1E40AF",
-        "input_bg": "#FFFFFF",
-        "input_border": "#93C5FD",
-        "nav_hover": "#DBEAFE",
-        "nav_active": "#BFDBFE",
-        "nav_active_border": "#2563EB",
-        "nav_active_text": "#1E3A8A",
-    },
-    {
-        "name": "Mint",
-        "swatch": "#059669",
-        "bg": "#ECFDF5",
-        "paper": "#FFFFFF",
-        "card": "#D1FAE5",
-        "sidebar": "#A7F3D0",
-        "sidebar_border": "#6EE7B7",
-        "hero": "linear-gradient(135deg, #A7F3D0, #ECFDF5)",
-        "ink": "#064E3B",
-        "muted": "#047857",
-        "line": "#6EE7B7",
-        "accent": "#059669",
-        "btn": "#047857",
-        "btn_shadow": "rgba(5,150,105,.22)",
-        "badge": "#A7F3D0",
-        "badge2": "#6EE7B7",
-        "pill_bg": "#A7F3D0",
-        "pill_text": "#065F46",
-        "input_bg": "#FFFFFF",
-        "input_border": "#34D399",
-        "nav_hover": "#D1FAE5",
-        "nav_active": "#6EE7B7",
-        "nav_active_border": "#059669",
-        "nav_active_text": "#064E3B",
-    },
-    {
-        "name": "Lavender",
-        "swatch": "#7C3AED",
-        "bg": "#F5F3FF",
-        "paper": "#FFFFFF",
-        "card": "#EDE9FE",
-        "sidebar": "#DDD6FE",
-        "sidebar_border": "#C4B5FD",
-        "hero": "linear-gradient(135deg, #DDD6FE, #F5F3FF)",
-        "ink": "#2E1065",
-        "muted": "#6D28D9",
-        "line": "#C4B5FD",
-        "accent": "#7C3AED",
-        "btn": "#6D28D9",
-        "btn_shadow": "rgba(124,58,237,.22)",
-        "badge": "#DDD6FE",
-        "badge2": "#C4B5FD",
-        "pill_bg": "#DDD6FE",
-        "pill_text": "#5B21B6",
-        "input_bg": "#FFFFFF",
-        "input_border": "#A78BFA",
-        "nav_hover": "#EDE9FE",
-        "nav_active": "#C4B5FD",
-        "nav_active_border": "#7C3AED",
-        "nav_active_text": "#4C1D95",
-    },
-    {
-        "name": "Peach",
-        "swatch": "#EA580C",
-        "bg": "#FFF7ED",
-        "paper": "#FFFFFF",
-        "card": "#FFEDD5",
-        "sidebar": "#FED7AA",
-        "sidebar_border": "#FDBA74",
-        "hero": "linear-gradient(135deg, #FED7AA, #FFF7ED)",
-        "ink": "#7C2D12",
-        "muted": "#9A3412",
-        "line": "#FDBA74",
-        "accent": "#EA580C",
-        "btn": "#C2410C",
-        "btn_shadow": "rgba(234,88,12,.22)",
-        "badge": "#FED7AA",
-        "badge2": "#FDBA74",
-        "pill_bg": "#FED7AA",
-        "pill_text": "#9A3412",
-        "input_bg": "#FFFFFF",
-        "input_border": "#FB923C",
-        "nav_hover": "#FFEDD5",
-        "nav_active": "#FDBA74",
-        "nav_active_border": "#EA580C",
-        "nav_active_text": "#7C2D12",
-    },
-]
-
-
-def theme_css(t):
-    """Apply the selected theme to the complete Streamlit interface."""
-    return f"""
-    <style>
-      :root {{
-        --ink:{t['ink']};
-        --muted:{t['muted']};
-        --line:{t['line']};
-        --paper:{t['paper']};
-      }}
-
-      .stApp {{
-        background: {t['bg']} !important;
-        color: {t['ink']} !important;
-      }}
-
-      [data-testid="stHeader"] {{
-        background: transparent;
-      }}
-
-      h1, h2, h3, h4,
-      .stApp [data-testid="stMarkdownContainer"] p,
-      .stApp [data-testid="stMarkdownContainer"] li,
-      .stApp [data-testid="stWidgetLabel"] p,
-      .stApp label {{
-        color: {t['ink']} !important;
-      }}
-
-      .stApp .small-muted,
-      .stApp [data-testid="stCaptionContainer"],
-      .stApp [data-testid="stCaptionContainer"] p {{
-        color: {t['muted']} !important;
-      }}
-
-      .hero {{
-        background: url("{HERO_OVERLAY}") no-repeat right -20px center / auto 125%,
-                    {t['hero']} !important;
-      }}
-
-      .hero h1 {{ color: #FFFFFF !important; }}
-      .hero p {{ color: #E0ECF8 !important; }}
-      .eyebrow {{ color: #A5D8FF !important; }}
-
-      .metric-card, .soft-card {{
-        background: {t['card']} !important;
-        border: 1px solid {t['line']} !important;
-        color: {t['ink']} !important;
-      }}
-
-      .metric-value {{ color: {t['ink']} !important; }}
-      .metric-label {{ color: {t['muted']} !important; }}
-
-      .route-step {{
-        background: {t['card']} !important;
-        border-color: {t['line']};
-        color: {t['ink']};
-      }}
-
-      .icon-badge {{ background: {t['badge2']} !important; }}
-      .brand .badge {{ background: {t['badge']} !important; }}
-
-      .pill {{
-        background: {t['pill_bg']} !important;
-        color: {t['pill_text']} !important;
-      }}
-
-      [data-testid="stSidebar"] {{
-        background: {t['sidebar']} !important;
-        border-right: 1px solid {t['sidebar_border']} !important;
-      }}
-
-      [data-testid="stSidebar"] * {{
-        color: {t['ink']};
-      }}
-
-      [data-testid="stSidebar"] div[role="radiogroup"] > label:hover {{
-        background: {t['nav_hover']} !important;
-      }}
-
-      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {{
-        background: {t['nav_active']} !important;
-        border: 1px solid {t['nav_active_border']} !important;
-      }}
-
-      [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {{
-        color: {t['nav_active_text']} !important;
-        font-weight: 700;
-      }}
-
-      div.stButton > button[kind="primary"],
-      button[data-testid="stBaseButton-primary"] {{
-        background: {t['btn']} !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        box-shadow: 0 8px 18px {t['btn_shadow']};
-        border-radius: 12px;
-      }}
-
-      button[data-testid="stBaseButton-secondary"],
-      div.stButton > button[kind="secondary"] {{
-        background: {t['card']} !important;
-        color: {t['ink']} !important;
-        border: 1px solid {t['line']} !important;
-      }}
-
-      div[data-baseweb="select"] > div,
-      div[data-baseweb="input"] > div {{
-        background: {t['input_bg']} !important;
-        border-color: {t['input_border']} !important;
-      }}
-
-      .stApp input, .stApp textarea {{
-        color: {t['ink']} !important;
-        -webkit-text-fill-color: {t['ink']} !important;
-      }}
-
-      div[data-baseweb="select"] div {{
-        color: {t['ink']} !important;
-      }}
-
-      div[data-testid="stExpander"] {{
-        background: {t['card']} !important;
-        border: 1px solid {t['line']} !important;
-      }}
-
-      div[data-testid="stExpander"] summary,
-      div[data-testid="stExpander"] summary p {{
-        color: {t['ink']} !important;
-      }}
-
-      div[data-testid="stDataFrame"] {{
-        border: 1px solid {t['line']} !important;
-      }}
-
-      hr {{ border-color: {t['line']} !important; }}
-
-      div[data-testid="stPlotlyChart"] {{
-        border: 1px solid {t['line']};
-        border-radius: 18px;
-        overflow: hidden;
-      }}
-    </style>
-    """
-
-# -----------------------------------------------------------------------------
 # Sidebar navigation
 # -----------------------------------------------------------------------------
 with st.sidebar:
@@ -815,12 +711,8 @@ with st.sidebar:
     if st.button("Change lighting", key="ui_theme_btn", use_container_width=True):
         st.session_state.ui_theme = (theme_index + 1) % len(THEMES)
         st.rerun()
-        ACTIVE_THEME = THEMES[theme_index]
 
-st.markdown(
-    theme_css(ACTIVE_THEME),
-    unsafe_allow_html=True
-)
+
 # -----------------------------------------------------------------------------
 # Home / Dashboard
 # -----------------------------------------------------------------------------
@@ -923,6 +815,8 @@ elif page == "Network Statistics":
     st.title("Network Statistics")
     st.caption("Overview of Cairo Metro stations across all lines.")
 
+    t = current_theme()
+
     line_data = [
         ("Line 1", stats["line_1"], "#1677D2"),
         ("Line 2", stats["line_2"], "#D93445"),
@@ -955,21 +849,21 @@ elif page == "Network Statistics":
             text=[count],
             textposition="outside",
             textfont=dict(
-    size=7 
-    if readable else 8,
-    color=ACTIVE_THEME["ink"]
-          ),
+                family="DM Sans",
+                size=16,
+                color=color
+            ),
             showlegend=False
         ))
 
     fig.update_layout(
         height=430,
-        paper_bgcolor="white",
-        plot_bgcolor="white",
+        paper_bgcolor=t["card"],
+        plot_bgcolor=t["card"],
         font=dict(
             family="DM Sans",
             size=14,
-            color="#334155"
+            color=t["ink"]
         ),
         xaxis=dict(
             title=None,
@@ -977,7 +871,7 @@ elif page == "Network Statistics":
             tickfont=dict(
                 family="DM Sans",
                 size=13,
-                color="#334155"
+                color=t["ink"]
             ),
             showgrid=False
         ),
@@ -986,14 +880,14 @@ elif page == "Network Statistics":
             title_font=dict(
                 family="DM Sans",
                 size=14,
-                color="#475569"
+                color=t["muted"]
             ),
             tickfont=dict(
                 family="DM Sans",
                 size=12,
-                color="#64748B"
+                color=t["muted"]
             ),
-            gridcolor="#E9EEF5",
+            gridcolor=t["line"],
             rangemode="tozero"
         ),
         margin=dict(l=30, r=30, t=40, b=50),
@@ -1009,11 +903,7 @@ elif page == "Network Statistics":
 
     st.subheader("Interchange Stations")
 
-    st.dataframe(
-        interchange_df,
-        use_container_width=True,
-        hide_index=True
-    )
+    render_table(interchange_df)
 
 
 # -----------------------------------------------------------------------------
@@ -1148,7 +1038,7 @@ elif page == "Network Optimization":
                 opt_x, opt_y = opt_positions[opt_item["name"]]
                 opt_figure.add_trace(go.Scatter(
                     x=[opt_x], y=[opt_y], mode="markers+text", text=["New"],
-                    textposition="bottom center",
+                    textposition="bottom center", textfont=dict(color=current_theme()["ink"]),
                     marker=dict(size=17, color="#1677D2", line=dict(color="white", width=2)),
                     showlegend=False, hovertemplate=f"New station: {opt_item['name']}<extra></extra>",
                 ))
@@ -1159,7 +1049,7 @@ elif page == "Network Optimization":
             {"From": e.src, "To": e.dest, "Line": getattr(e, "line", ""), "Cost": e.construction_cost}
             for e in kruskal.edges()
         ]
-        st.dataframe(pd.DataFrame(opt_rows), use_container_width=True, hide_index=True)
+        render_table(pd.DataFrame(opt_rows))
 
 
 # -----------------------------------------------------------------------------

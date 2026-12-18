@@ -2,6 +2,7 @@ import metro_data
 from times import times
 from Edge import Edge
 from Hashtable import *
+print(hash_obj.display())
 from BST import *
 from metro_data import *
 from station import *

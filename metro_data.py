@@ -52,7 +52,12 @@ interchange_stations = {
     "Al Shohadaa": ["Line 1", "Line 2"],
     "Gamal Abdel Nasser": ["Line 1", "Line 3"],
     "Attaba": ["Line 2", "Line 3"],
-    "Cairo University": ["Line 2", "Line 3 - Cairo University"]
+    "Cairo University": ["Line 2", "Line 3 - Cairo University"],
+    "Kit Kat": [
+        "Line 3",
+        "Line 3 - Rod El Farag",
+        "Line 3 - Cairo University"
+    ]
 }
 
 # All Lines

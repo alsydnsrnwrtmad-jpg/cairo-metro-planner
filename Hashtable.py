@@ -15,7 +15,6 @@ class Hashtable:
 
         return hash_value
 
-    # Quadratic Probing
     def add(self, station):
         index = self.hash_function(station.name)
 
@@ -31,7 +30,6 @@ class Hashtable:
 
         return -1
 
-    # Display all stations
     def display(self):
         print("-" * 85)
         print(f"{'Index':<10} {'Station Name':<25} {'Lines':<30} {'Interchange'}")
@@ -50,7 +48,6 @@ class Hashtable:
 
         print("-" * 85)
 
-    # Search using Quadratic Probing
     def search(self, station_name):
         index = self.hash_function(station_name)
 

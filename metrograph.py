@@ -15,7 +15,6 @@ lines = {
 
 graph = Graph()
 
-# Add all stations as Nodes
 for line_name, routes in lines.items():
     for route in routes:
         for station in route:

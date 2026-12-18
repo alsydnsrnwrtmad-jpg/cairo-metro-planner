@@ -54,7 +54,6 @@ class BST:
 
         return None
 
-    # Search for a station
     def search(self, key):
         station = self.get(key)
 

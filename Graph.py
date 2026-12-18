@@ -4,9 +4,9 @@ class Graph:
     def __init__(self):
         self.edges = {}
 
-    def add_node(self, station_id):
-        if station_id not in self.edges:
-            self.edges[station_id] = []
+    def add_node(self, station):
+        if station not in self.edges:
+            self.edges[station] = []
 
     def add_edge(self, edge):
         src = edge.get_source()
@@ -20,10 +20,10 @@ class Graph:
         edge.construction_cost)
         self.edges[dest].append(reverse_edge)
 
-    def neighbours(self, station_id):
-        return self.edges[station_id]
-    def has_node(self, station_id):
-        return station_id in self.edges
+    def neighbours(self, station):
+        return self.edges[station]
+    def has_node(self, station):
+        return station in self.edges
 
     def get_nodes(self):
         return self.edges.keys()
@@ -31,9 +31,9 @@ class Graph:
     def __str__(self):
         result = ""
 
-        for src in self.edges:
-            for edge in self.edges[src]:
+        for station in self.edges:
+            for edge in self.edges[station]:
                 result += str(edge) + "\n"
 
-        return result.rstrip()
+        return result
 

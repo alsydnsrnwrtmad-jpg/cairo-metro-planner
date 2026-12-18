@@ -10,6 +10,12 @@ A Python application that helps users plan journeys across the Cairo Metro netwo
 
 The project has a **Streamlit web interface** (`app.py`) and a command-line version (`main.py`). The interface is only a presentation layer: it calls the project's own algorithms and data structures and does not reimplement them. NetworkX is used in the interface only to compute coordinates for drawing the network map.
 
+## Live Demo
+
+Try the deployed version of Cairo Metro Journey Planner:
+
+🚇 **[Open Cairo Metro Journey Planner](https://cairo-metro-plannergit-cj72ad9yhetme4hgmq6sj9.streamlit.app/)**
+
 ## Objectives
 
 - Find journeys with the fewest number of stops.
